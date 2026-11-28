@@ -478,7 +478,7 @@ fun SetEmergencyKeyDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(290.dp)
+                        .height(310.dp)
                         .clip(RoundedCornerShape(16.dp))
                 ) {
                     QrScannerView(
@@ -554,7 +554,7 @@ fun VerifyEmergencyKeyDialog(
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(290.dp)
+                                .height(310.dp)
                                 .clip(RoundedCornerShape(16.dp))
                         ) {
                             QrScannerView(

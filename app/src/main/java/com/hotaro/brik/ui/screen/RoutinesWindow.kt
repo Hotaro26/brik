@@ -58,6 +58,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -738,6 +739,8 @@ fun RoutinesWindow(
                         onSave = { updated ->
                             if (updated.name.isBlank()) {
                                 Toast.makeText(context, "Please enter a routine name", Toast.LENGTH_SHORT).show()
+                            } else if (updated.targetBagIds.isEmpty() && updated.targetPackageNames.isEmpty()) {
+                                Toast.makeText(context, "Please select at least one distraction bag or app", Toast.LENGTH_SHORT).show()
                             } else if (updated.keySecret.isNullOrBlank()) {
                                 Toast.makeText(context, "A protection key is required", Toast.LENGTH_SHORT).show()
                             } else {
@@ -1341,6 +1344,7 @@ private fun RoutineDetailWindow(
 
     var selectedBags by remember(routine.id) { mutableStateOf(routine.targetBagIds.toSet()) }
     var selectedPackages by remember(routine.id) { mutableStateOf(routine.targetPackageNames.toSet()) }
+    var hideAppsInsteadOfSuspend by remember(routine.id) { mutableStateOf(routine.hideAppsInsteadOfSuspend) }
     var showBagsSheet by remember { mutableStateOf(false) }
     var showCustomAppsSheet by remember { mutableStateOf(false) }
 
@@ -1471,6 +1475,18 @@ private fun RoutineDetailWindow(
                         actions = {
                             Button(
                                 onClick = {
+                                    if (nameInput.trim().isBlank()) {
+                                        Toast.makeText(context, "Please enter a routine name.", Toast.LENGTH_SHORT).show()
+                                        return@Button
+                                    }
+                                    if (selectedBags.isEmpty() && selectedPackages.isEmpty()) {
+                                        Toast.makeText(context, "Please select at least one distraction bag or app.", Toast.LENGTH_SHORT).show()
+                                        return@Button
+                                    }
+                                    if (currentSecret.isBlank()) {
+                                        Toast.makeText(context, "A protection key is required.", Toast.LENGTH_SHORT).show()
+                                        return@Button
+                                    }
                                     val updated = routine.copy(
                                         name = nameInput.trim(),
                                         daysOfWeek = selectedDays.toList().sorted(),
@@ -1485,7 +1501,8 @@ private fun RoutineDetailWindow(
                                         dnsHost = selectedDnsHost,
                                         keyType = selectedKeyType,
                                         keySecret = currentSecret,
-                                        savedKeyId = selectedSavedKeyId
+                                        savedKeyId = selectedSavedKeyId,
+                                        hideAppsInsteadOfSuspend = hideAppsInsteadOfSuspend
                                     )
                                     onSave(updated)
                                 },
@@ -1559,59 +1576,32 @@ private fun RoutineDetailWindow(
 
                     // --- SECTION 1: SCHEDULE & TIMING ---
                     item {
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             TomatoSectionHeader(title = "SCHEDULE & TIMING")
 
-                            // 1. Routine Name
-                            TomatoSettingsItem(
-                                title = "Routine Name",
-                                subtitle = nameInput.ifBlank { "Tap to set routine name" },
-                                leadingIcon = R.drawable.edit_fill0,
-                                iconContainerColor = colorScheme.primaryContainer,
-                                iconTint = colorScheme.onPrimaryContainer,
-                                trailingContent = {
+                            OutlinedTextField(
+                                value = nameInput,
+                                onValueChange = { nameInput = it },
+                                label = { Text("Routine Name *") },
+                                placeholder = { Text("e.g. Work Hours, Study Session") },
+                                leadingIcon = {
                                     Icon(
-                                        painter = painterResource(R.drawable.arrow_forward_big),
+                                        painter = painterResource(R.drawable.edit_fill0),
                                         contentDescription = null,
-                                        modifier = Modifier
-                                            .size(16.dp)
-                                            .graphicsLayer { rotationZ = nameChevronRotation },
-                                        tint = colorScheme.onSurfaceVariant
+                                        tint = colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
                                     )
                                 },
-                                shape = if (isNameExpanded) {
-                                    RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-                                } else {
-                                    segmentedItemShape(0, 3)
-                                },
-                                onClick = { isNameExpanded = !isNameExpanded }
+                                singleLine = true,
+                                shape = RoundedCornerShape(16.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedContainerColor = colorScheme.surfaceContainerHigh,
+                                    unfocusedContainerColor = colorScheme.surfaceContainerHigh
+                                ),
+                                modifier = Modifier.fillMaxWidth()
                             )
 
-                            AnimatedVisibility(
-                                visible = isNameExpanded,
-                                enter = expandVertically() + fadeIn(),
-                                exit = shrinkVertically() + fadeOut()
-                            ) {
-                                Surface(
-                                    color = colorScheme.surfaceContainerHigh,
-                                    shape = RoundedCornerShape(4.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Column(modifier = Modifier.padding(16.dp)) {
-                                        OutlinedTextField(
-                                            value = nameInput,
-                                            onValueChange = { nameInput = it },
-                                            label = { Text("Routine Name *") },
-                                            placeholder = { Text("e.g. Work Hours, Study Session") },
-                                            singleLine = true,
-                                            shape = RoundedCornerShape(12.dp),
-                                            modifier = Modifier.fillMaxWidth()
-                                        )
-                                    }
-                                }
-                            }
-
-                            // 2. Active Hours
+                            // 1. Active Hours
                             TomatoSettingsItem(
                                 title = "Active Hours",
                                 subtitle = "${formatRoutineTime(startHour, startMinute, endHour, endMinute)} • Tap to adjust",
@@ -1645,9 +1635,9 @@ private fun RoutineDetailWindow(
                                     }
                                 },
                                 shape = if (isTimeExpanded) {
-                                    RoundedCornerShape(4.dp)
+                                    RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
                                 } else {
-                                    segmentedItemShape(1, 3)
+                                    segmentedItemShape(0, 2)
                                 },
                                 onClick = { isTimeExpanded = !isTimeExpanded }
                             )
@@ -1745,7 +1735,7 @@ private fun RoutineDetailWindow(
                                 shape = if (isDaysExpanded) {
                                     RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp, topStart = 4.dp, topEnd = 4.dp)
                                 } else {
-                                    segmentedItemShape(2, 3)
+                                    segmentedItemShape(1, 2)
                                 },
                                 onClick = { isDaysExpanded = !isDaysExpanded }
                             )
@@ -1878,7 +1868,7 @@ private fun RoutineDetailWindow(
                                         )
                                     }
                                 },
-                                shape = segmentedItemShape(0, 3),
+                                shape = segmentedItemShape(0, 4),
                                 onClick = { showBagsSheet = true }
                             )
 
@@ -1917,11 +1907,28 @@ private fun RoutineDetailWindow(
                                         )
                                     }
                                 },
-                                shape = segmentedItemShape(1, 3),
+                                shape = segmentedItemShape(1, 4),
                                 onClick = { showCustomAppsSheet = true }
                             )
 
-                            // 3. Private DNS Blocking
+                            // 3. Hide vs Suspend Toggle
+                            TomatoSettingsItem(
+                                title = "Hide Apps Instead of Suspend",
+                                subtitle = if (hideAppsInsteadOfSuspend) "Completely hidden from launcher & system" else "Suspended and grayed out",
+                                leadingIcon = R.drawable.visibility_off_fill0,
+                                iconContainerColor = colorScheme.primaryContainer,
+                                iconTint = colorScheme.onPrimaryContainer,
+                                trailingContent = {
+                                    BrikSwitch(
+                                        checked = hideAppsInsteadOfSuspend,
+                                        onCheckedChange = { hideAppsInsteadOfSuspend = it }
+                                    )
+                                },
+                                shape = segmentedItemShape(2, 4),
+                                onClick = { hideAppsInsteadOfSuspend = !hideAppsInsteadOfSuspend }
+                            )
+
+                            // 4. Private DNS Blocking
                             TomatoSettingsItem(
                                 title = "Private DNS Blocking",
                                 subtitle = if (enableDns) "Filtered via $selectedDnsHost" else "Disabled • Tap to configure",
@@ -1950,7 +1957,7 @@ private fun RoutineDetailWindow(
                                 shape = if (isDnsExpanded) {
                                     RoundedCornerShape(bottomStart = 4.dp, bottomEnd = 4.dp, topStart = 4.dp, topEnd = 4.dp)
                                 } else {
-                                    segmentedItemShape(2, 3)
+                                    segmentedItemShape(3, 4)
                                 },
                                 onClick = { isDnsExpanded = !isDnsExpanded }
                             )

@@ -366,8 +366,9 @@ class TimeBlockRepository(private val context: Context) {
             persistRoutines(updatedRoutines)
         }
 
-        // 3. Collect packages to suspend
+        // 3. Collect packages to suspend vs hide
         val packagesToSuspend = mutableSetOf<String>()
+        val packagesToHide = mutableSetOf<String>()
         var needDnsBlocking = false
         var dnsHostToUse: String? = null
 
@@ -378,7 +379,12 @@ class TimeBlockRepository(private val context: Context) {
 
         // From active Focus Mode
         activeFocusMode?.let { mode ->
-            packagesToSuspend.addAll(resolvePackages(mode.targetBagIds, mode.targetPackageNames))
+            val resolved = resolvePackages(mode.targetBagIds, mode.targetPackageNames)
+            if (mode.hideAppsInsteadOfSuspend) {
+                packagesToHide.addAll(resolved)
+            } else {
+                packagesToSuspend.addAll(resolved)
+            }
             if (mode.enableDnsBlocking) {
                 needDnsBlocking = true
                 dnsHostToUse = mode.dnsHost
@@ -387,27 +393,41 @@ class TimeBlockRepository(private val context: Context) {
 
         // From active Routine
         activeRoutine?.let { routine ->
-            packagesToSuspend.addAll(resolvePackages(routine.targetBagIds, routine.targetPackageNames))
+            val resolved = resolvePackages(routine.targetBagIds, routine.targetPackageNames)
+            if (routine.hideAppsInsteadOfSuspend) {
+                packagesToHide.addAll(resolved)
+            } else {
+                packagesToSuspend.addAll(resolved)
+            }
             if (routine.enableDnsBlocking) {
                 needDnsBlocking = true
                 dnsHostToUse = routine.dnsHost
             }
         }
 
-        // 4. Enforce app suspension via PolicyBridgeManager
+        // 4. Enforce app suspension and hiding via PolicyBridgeManager
         val allBags = bagRepository.bags.value
         val appLimitRestricted = AppLimitRepository(context).limits.value.values
             .filter { it.isRestricted || it.dailyLimitMinutes == 0 }
             .map { it.packageName }
             .toSet()
         val manualLockedPackages = keyRepository.activeLocks.value.flatMap { it.packageNames }.toSet()
-        val allKnownPackages = allBags.flatMap { it.packageNames }.toSet() + packagesToSuspend
+        val allKnownPackages = allBags.flatMap { it.packageNames }.toSet() + packagesToSuspend + packagesToHide
+        val packagesToUnhide = allKnownPackages - packagesToHide
         val packagesToUnsuspend = allKnownPackages - packagesToSuspend - appLimitRestricted - manualLockedPackages
 
         val suspendList = packagesToSuspend.toList()
         val unsuspendList = packagesToUnsuspend.toList()
+        val hideList = packagesToHide.toList()
+        val unhideList = packagesToUnhide.toList()
         val appCtx = context.applicationContext
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            if (hideList.isNotEmpty()) {
+                PolicyBridgeManager.setPackagesHidden(appCtx, hideList, true)
+            }
+            if (unhideList.isNotEmpty()) {
+                PolicyBridgeManager.setPackagesHidden(appCtx, unhideList, false)
+            }
             if (suspendList.isNotEmpty()) {
                 PolicyBridgeManager.suspendPackages(appCtx, suspendList, true)
                 PolicyBridgeManager.setUninstallBlocked(appCtx, suspendList, true)
@@ -438,7 +458,10 @@ class TimeBlockRepository(private val context: Context) {
                     keySecret = mode.keySecret,
                     enableKioskMode = mode.enableKioskMode,
                     kioskAllowedPackages = mode.kioskAllowedPackages,
-                    kioskDisableSystemGestures = mode.kioskDisableSystemGestures
+                    kioskDisableSystemGestures = mode.kioskDisableSystemGestures,
+                    kioskEnableFloatingControls = mode.kioskEnableFloatingControls,
+                    kioskFloatingAutoHideSeconds = mode.kioskFloatingAutoHideSeconds,
+                    hideAppsInsteadOfSuspend = mode.hideAppsInsteadOfSuspend
                 )
             }
             activeRoutine != null -> {
@@ -459,7 +482,8 @@ class TimeBlockRepository(private val context: Context) {
                     packagesSuspended = resolvePackages(routine.targetBagIds, routine.targetPackageNames),
                     dnsBlocked = routine.enableDnsBlocking,
                     keyType = routine.keyType,
-                    keySecret = routine.keySecret
+                    keySecret = routine.keySecret,
+                    hideAppsInsteadOfSuspend = routine.hideAppsInsteadOfSuspend
                 )
             }
             else -> null
@@ -513,7 +537,7 @@ class TimeBlockRepository(private val context: Context) {
                     start.set(Calendar.SECOND, 0)
                     start.set(Calendar.MILLISECOND, 0)
                     val startMs = start.timeInMillis
-                    if (startMs > now && (nearestTime == null || startMs < nearestTime!!)) {
+                    if (startMs > now && (nearestTime == null || startMs < nearestTime)) {
                         nearestTime = startMs
                     }
 
@@ -524,7 +548,7 @@ class TimeBlockRepository(private val context: Context) {
                     end.set(Calendar.SECOND, 0)
                     end.set(Calendar.MILLISECOND, 0)
                     val endMs = end.timeInMillis
-                    if (endMs > now && (nearestTime == null || endMs < nearestTime!!)) {
+                    if (endMs > now && (nearestTime == null || endMs < nearestTime)) {
                         nearestTime = endMs
                     }
 

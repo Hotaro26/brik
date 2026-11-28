@@ -23,7 +23,8 @@ data class FocusMode(
     val kioskAllowedPackages: List<String> = emptyList(),
     val kioskDisableSystemGestures: Boolean = true,
     val kioskEnableFloatingControls: Boolean = true,
-    val kioskFloatingAutoHideSeconds: Int = 3
+    val kioskFloatingAutoHideSeconds: Int = 3,
+    val hideAppsInsteadOfSuspend: Boolean = false
 )
 
 @Serializable
@@ -55,7 +56,8 @@ data class AutomatedRoutine(
     val keyType: KeyType = KeyType.PASSWORD,
     val keySecret: String? = null,
     val savedKeyId: String? = null,
-    val isActiveNow: Boolean = false
+    val isActiveNow: Boolean = false,
+    val hideAppsInsteadOfSuspend: Boolean = false
 )
 
 enum class TimeBlockType {
@@ -76,5 +78,6 @@ data class ActiveTimeBlockState(
     val kioskAllowedPackages: List<String> = emptyList(),
     val kioskDisableSystemGestures: Boolean = true,
     val kioskEnableFloatingControls: Boolean = true,
-    val kioskFloatingAutoHideSeconds: Int = 3
+    val kioskFloatingAutoHideSeconds: Int = 3,
+    val hideAppsInsteadOfSuspend: Boolean = false
 )

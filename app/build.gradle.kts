@@ -32,8 +32,8 @@ android {
         applicationId = "com.hotaro.brik"
         minSdk = 26
         targetSdk = 37
-        versionCode = 41
-        versionName = "2.2.2"
+        versionCode = 42
+        versionName = "2.2.3"
 
         ndk {
             abiFilters.add("arm64-v8a")

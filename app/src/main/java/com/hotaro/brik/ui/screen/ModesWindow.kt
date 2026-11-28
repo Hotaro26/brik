@@ -56,6 +56,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme.colorScheme
 import androidx.compose.material3.MaterialTheme.typography
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -672,6 +673,10 @@ fun ModesWindow(
                     onSave = { updated ->
                         if (updated.name.isBlank()) {
                             Toast.makeText(context, "Please enter a profile name", Toast.LENGTH_SHORT).show()
+                        } else if (!updated.enableKioskMode && updated.targetBagIds.isEmpty() && updated.targetPackageNames.isEmpty()) {
+                            Toast.makeText(context, "Please select at least one bag or app to block", Toast.LENGTH_SHORT).show()
+                        } else if (updated.enableKioskMode && updated.kioskAllowedPackages.isEmpty()) {
+                            Toast.makeText(context, "Please select at least one permitted app for Kiosk mode", Toast.LENGTH_SHORT).show()
                         } else if (updated.keySecret.isNullOrBlank()) {
                             Toast.makeText(context, "A protection key is required", Toast.LENGTH_SHORT).show()
                         } else {
@@ -1154,6 +1159,7 @@ private fun ModeDetailWindow(
     var durationMinutes by remember { mutableStateOf(mode.defaultDurationMinutes) }
     var selectedBags by remember { mutableStateOf(mode.targetBagIds.toSet()) }
     var selectedPackages by remember { mutableStateOf(mode.targetPackageNames.toSet()) }
+    var hideAppsInsteadOfSuspend by remember(mode.id) { mutableStateOf(mode.hideAppsInsteadOfSuspend) }
     var showBagsSheet by remember { mutableStateOf(false) }
     var showCustomAppsSheet by remember { mutableStateOf(false) }
 
@@ -1236,6 +1242,22 @@ private fun ModeDetailWindow(
                 actions = {
                     Button(
                         onClick = {
+                            if (nameInput.trim().isBlank()) {
+                                Toast.makeText(context, "Please enter a mode name.", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
+                            if (!isKioskMode && selectedBags.isEmpty() && selectedPackages.isEmpty()) {
+                                Toast.makeText(context, "Please select at least one bag or app for Block Targets.", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
+                            if (isKioskMode && kioskPackages.isEmpty()) {
+                                Toast.makeText(context, "Please select at least one permitted app for Minimalist Kiosk.", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
+                            if (currentSecret.isBlank()) {
+                                Toast.makeText(context, "A protection key is required.", Toast.LENGTH_SHORT).show()
+                                return@Button
+                            }
                             val updated = mode.copy(
                                 name = nameInput.trim(),
                                 iconName = selectedIcon,
@@ -1251,7 +1273,8 @@ private fun ModeDetailWindow(
                                 kioskAllowedPackages = if (isKioskMode) kioskPackages.toList() else emptyList(),
                                 kioskDisableSystemGestures = disableSystemGestures,
                                 kioskEnableFloatingControls = enableFloatingControls,
-                                kioskFloatingAutoHideSeconds = floatingAutoHideSeconds
+                                kioskFloatingAutoHideSeconds = floatingAutoHideSeconds,
+                                hideAppsInsteadOfSuspend = hideAppsInsteadOfSuspend
                             )
                             onSave(updated)
                         },
@@ -1282,99 +1305,62 @@ private fun ModeDetailWindow(
         ) {
             // --- SECTION 1: PROFILE & IDENTITY ---
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     TomatoSectionHeader(title = "PROFILE & IDENTITY")
 
-                    val iconRes = icons.find { it.first == selectedIcon }?.second ?: R.drawable.mode_fill0
-                    TomatoSettingsItem(
-                        title = "Profile Identification",
-                        subtitle = nameInput.ifBlank { "Tap to configure name & icon" },
-                        leadingIcon = iconRes,
-                        iconContainerColor = colorScheme.primaryContainer,
-                        iconTint = colorScheme.onPrimaryContainer,
-                        trailingContent = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = colorScheme.surfaceContainerLowest,
-                                    modifier = Modifier.size(32.dp)
-                                ) {
-                                    Box(contentAlignment = Alignment.Center) {
-                                        Icon(
-                                            painter = painterResource(iconRes),
-                                            contentDescription = null,
-                                            tint = colorScheme.primary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                                Icon(
-                                    painter = painterResource(R.drawable.arrow_forward_big),
-                                    contentDescription = null,
-                                    modifier = Modifier
-                                        .size(16.dp)
-                                        .graphicsLayer { rotationZ = profileChevronRotation },
-                                    tint = colorScheme.onSurfaceVariant
-                                )
-                            }
+                    OutlinedTextField(
+                        value = nameInput,
+                        onValueChange = { nameInput = it },
+                        label = { Text("Mode Name *") },
+                        placeholder = { Text("e.g. Deep Work, Study") },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.edit_fill0),
+                                contentDescription = null,
+                                tint = colorScheme.primary,
+                                modifier = Modifier.size(20.dp)
+                            )
                         },
-                        shape = if (isProfileExpanded) {
-                            RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
-                        } else {
-                            segmentedItemShape(0, 1)
-                        },
-                        onClick = { isProfileExpanded = !isProfileExpanded }
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = colorScheme.surfaceContainerHigh,
+                            unfocusedContainerColor = colorScheme.surfaceContainerHigh
+                        ),
+                        modifier = Modifier.fillMaxWidth()
                     )
 
-                    AnimatedVisibility(
-                        visible = isProfileExpanded,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut()
+                    Surface(
+                        color = colorScheme.surfaceContainerHigh,
+                        shape = RoundedCornerShape(16.dp),
+                        modifier = Modifier.fillMaxWidth()
                     ) {
-                        Surface(
-                            color = colorScheme.surfaceContainerHigh,
-                            shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 20.dp, vertical = 14.dp)
+                            Text("Profile Icon:", style = typography.labelSmall, color = colorScheme.onSurfaceVariant)
+                            Spacer(Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                OutlinedTextField(
-                                    value = nameInput,
-                                    onValueChange = { nameInput = it },
-                                    label = { Text("Mode Name *") },
-                                    singleLine = true,
-                                    shape = RoundedCornerShape(12.dp),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-
-                                Spacer(Modifier.height(14.dp))
-
-                                Text("Profile Icon:", style = typography.labelSmall, color = colorScheme.onSurfaceVariant)
-                                Spacer(Modifier.height(6.dp))
-
-                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                    icons.forEach { (name, res) ->
-                                        val isSelected = selectedIcon == name
-                                        Surface(
-                                            onClick = { selectedIcon = name },
-                                            shape = CircleShape,
-                                            color = if (isSelected) colorScheme.primary else colorScheme.surfaceContainerLowest,
-                                            modifier = Modifier.size(44.dp)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                Icon(
-                                                    painter = painterResource(res),
-                                                    contentDescription = null,
-                                                    tint = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
-                                                    modifier = Modifier.size(22.dp)
-                                                )
-                                            }
+                                icons.forEach { (name, res) ->
+                                    val isSelected = selectedIcon == name
+                                    Surface(
+                                        onClick = { selectedIcon = name },
+                                        shape = CircleShape,
+                                        color = if (isSelected) colorScheme.primary else colorScheme.surfaceContainerLowest,
+                                        modifier = Modifier.size(42.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                painter = painterResource(res),
+                                                contentDescription = null,
+                                                tint = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(20.dp)
+                                            )
                                         }
                                     }
                                 }
@@ -1571,7 +1557,7 @@ private fun ModeDetailWindow(
                                 shape = if (isTargetsExpanded) {
                                     RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp, bottomStart = 4.dp, bottomEnd = 4.dp)
                                 } else {
-                                    segmentedItemShape(0, 1)
+                                    segmentedItemShape(0, 2)
                                 },
                                 onClick = { isTargetsExpanded = !isTargetsExpanded }
                             )
@@ -1583,7 +1569,7 @@ private fun ModeDetailWindow(
                             ) {
                                 Surface(
                                     color = colorScheme.surfaceContainerHigh,
-                                    shape = RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 22.dp, bottomEnd = 22.dp),
+                                    shape = RoundedCornerShape(4.dp),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(
@@ -1700,6 +1686,23 @@ private fun ModeDetailWindow(
                                     }
                                 }
                             }
+
+                            // 2. Hide vs Suspend Toggle
+                            TomatoSettingsItem(
+                                title = "Hide Apps Instead of Suspend",
+                                subtitle = if (hideAppsInsteadOfSuspend) "Completely hidden from launcher & system" else "Suspended and grayed out",
+                                leadingIcon = R.drawable.visibility_off_fill0,
+                                iconContainerColor = colorScheme.primaryContainer,
+                                iconTint = colorScheme.onPrimaryContainer,
+                                trailingContent = {
+                                    BrikSwitch(
+                                        checked = hideAppsInsteadOfSuspend,
+                                        onCheckedChange = { hideAppsInsteadOfSuspend = it }
+                                    )
+                                },
+                                shape = segmentedItemShape(1, 2),
+                                onClick = { hideAppsInsteadOfSuspend = !hideAppsInsteadOfSuspend }
+                            )
                         }
                     } else {
                         // Minimalist Kiosk Launcher Configuration
