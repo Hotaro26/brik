@@ -1543,13 +1543,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                     )
                                 } else null
                             },
-                            shadow = {
-                                val progress = dampedDragAnimation.pressProgress
-                                // Same reasoning: a little separation at rest so
-                                // the puck reads as a raised element rather than
-                                // a flat patch of the bar.
-                                Shadow(alpha = lerp(PuckRestShadowAlpha, 1f, progress))
-                            },
+                            shadow = null,
                             innerShadow = {
                                 val progress = dampedDragAnimation.pressProgress
                                 InnerShadow(radius = 8f.dp * progress, alpha = progress)
@@ -1986,8 +1980,8 @@ object FloatingTabBarDefaults {
      */
     @Composable
     fun elevations(
-        inlineElevation: Dp = 6.dp,
-        expandedElevation: Dp = 12.dp,
+        inlineElevation: Dp = 0.dp,
+        expandedElevation: Dp = 0.dp,
     ): FloatingTabBarElevations = FloatingTabBarElevations(
         inlineElevation = inlineElevation,
         expandedElevation = expandedElevation,

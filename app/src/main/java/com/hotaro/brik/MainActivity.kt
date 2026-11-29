@@ -63,6 +63,7 @@ import com.hotaro.brik.ui.glass.isGlassAllowed
 import com.hotaro.brik.ui.glass.backdrop.backdrops.layerBackdrop
 import com.hotaro.brik.ui.glass.backdrop.backdrops.rememberLayerBackdrop
 import com.hotaro.brik.ui.theme.NavBarStyle
+import com.hotaro.brik.ui.theme.LocalIsAmoled
 import com.hotaro.brik.ui.screen.AppManagerWindow
 import com.hotaro.brik.ui.screen.BagsWindow
 import com.hotaro.brik.ui.screen.KeyScreen
@@ -319,7 +320,12 @@ fun BrikMainScreen() {
     )
 
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val appBackground = if (isDark) Color.Black else MaterialTheme.colorScheme.secondaryContainer
+    val isAmoled = LocalIsAmoled.current
+    val appBackground = when {
+        isAmoled -> Color.Black
+        isDark -> MaterialTheme.colorScheme.surfaceContainerLowest
+        else -> MaterialTheme.colorScheme.secondaryContainer
+    }
 
     val appBackdrop = rememberLayerBackdrop()
     val navBarStyle by ThemePreferences.navBarStyle.collectAsState()
@@ -416,8 +422,8 @@ fun BrikMainScreen() {
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .align(Alignment.BottomCenter),
-                            containerColor = if (isDark) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
-                            tonalElevation = 4.dp
+                            containerColor = if (isAmoled) Color.Black else MaterialTheme.colorScheme.surfaceContainer,
+                            tonalElevation = 0.dp
                         ) {
                             navItems.forEachIndexed { index, item ->
                                 val isSelected = selectedIndex == index

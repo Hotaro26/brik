@@ -27,7 +27,10 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import com.hotaro.brik.ui.component.RealFillBatteryIcon
@@ -73,8 +76,11 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButtonDefaults
+import com.hotaro.brik.ui.theme.LocalIsAmoled
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme.colorScheme
@@ -253,7 +259,8 @@ private fun InactiveZenConfigScreen(
 ) {
     val context = LocalContext.current
     val isDark = colorScheme.surface.luminance() < 0.5f
-    val appBackground = if (isDark) Color.Black else colorScheme.surface
+    val isAmoled = LocalIsAmoled.current
+    val appBackground = if (isAmoled) Color.Black else colorScheme.surface
     val view = LocalView.current
 
     var selectedDurationMinutes by remember { mutableIntStateOf(ZenManager.getConfiguredDuration(context)) }
@@ -261,11 +268,6 @@ private fun InactiveZenConfigScreen(
 
     val scrollState = rememberScrollState()
     val isFabExpanded by rememberScrollStateExpanded(scrollState)
-    val fabCornerRadius by animateDpAsState(
-        targetValue = if (isFabExpanded) 20.dp else 28.dp,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "fabCornerRadius"
-    )
 
     var customDurationUnit by remember {
         mutableStateOf(
@@ -1027,51 +1029,39 @@ private fun InactiveZenConfigScreen(
                 }
             }
 
-            // Floating Action Box: Lotus icon + "Enter Zen" in morphing container at bottom right
-            val enterZenShape = RoundedCornerShape(fabCornerRadius)
-
-            Surface(
+            // Floating Action Button: Lotus icon + "Enter Zen" adhering to bottom right, smoothly expands/collapses without shadow
+            ExtendedFloatingActionButton(
                 onClick = { onStartZen(selectedDurationMinutes, isInfiniteSelected) },
-                shape = enterZenShape,
-                color = colorScheme.primary,
+                expanded = isFabExpanded,
+                icon = {
+                    Icon(
+                        painter = painterResource(R.drawable.self_improvement_fill0),
+                        contentDescription = "Enter Zen",
+                        modifier = Modifier.size(24.dp)
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Enter Zen",
+                        style = typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                },
+                containerColor = colorScheme.primary,
                 contentColor = colorScheme.onPrimary,
-                shadowElevation = 8.dp,
+                shape = CircleShape,
+                elevation = FloatingActionButtonDefaults.elevation(
+                    defaultElevation = 0.dp,
+                    pressedElevation = 0.dp,
+                    focusedElevation = 0.dp,
+                    hoveredElevation = 0.dp
+                ),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .navigationBarsPadding()
                     .padding(end = 20.dp, bottom = 20.dp)
-                    .height(56.dp)
-                    .animateContentSize(animationSpec = spring(stiffness = Spring.StiffnessMediumLow))
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = if (isFabExpanded) 22.dp else 16.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.self_improvement_fill0),
-                        contentDescription = "Enter Zen",
-                        tint = colorScheme.onPrimary,
-                        modifier = Modifier.size(24.dp)
-                    )
-                    AnimatedVisibility(
-                        visible = isFabExpanded,
-                        enter = fadeIn(tween(200)) + expandHorizontally(spring(stiffness = Spring.StiffnessMediumLow)),
-                        exit = fadeOut(tween(150)) + shrinkHorizontally(spring(stiffness = Spring.StiffnessMediumLow))
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Spacer(Modifier.width(10.dp))
-                            Text(
-                                text = "Enter Zen",
-                                style = typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                color = colorScheme.onPrimary,
-                                maxLines = 1,
-                                softWrap = false
-                            )
-                        }
-                    }
-                }
-            }
+            )
         }
     }
 
@@ -1363,10 +1353,46 @@ private fun ActiveZenDesktop(
         launcherApps.filter { allowedPackages.contains(it.packageName) }
     }
 
+    val isDark = colorScheme.surface.luminance() < 0.5f
+    val isAmoled = LocalIsAmoled.current
+    val desktopBackground = when {
+        isAmoled -> Color.Black
+        isDark -> colorScheme.surface
+        else -> colorScheme.surface
+    }
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        DisposableEffect(isDark, isAmoled, desktopBackground) {
+            val window = (context as? Activity)?.window
+            if (window != null) {
+                val controller = WindowCompat.getInsetsController(window, view)
+                val prevLightStatus = controller.isAppearanceLightStatusBars
+                val prevLightNav = controller.isAppearanceLightNavigationBars
+                val prevStatusColor = window.statusBarColor
+                val prevNavColor = window.navigationBarColor
+
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
+                window.statusBarColor = desktopBackground.toArgb()
+                window.navigationBarColor = desktopBackground.toArgb()
+
+                onDispose {
+                    controller.isAppearanceLightStatusBars = prevLightStatus
+                    controller.isAppearanceLightNavigationBars = prevLightNav
+                    window.statusBarColor = prevStatusColor
+                    window.navigationBarColor = prevNavColor
+                }
+            } else {
+                onDispose {}
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0C0D10))
+            .background(desktopBackground)
             .pointerInput(holdDurationSeconds) {
                 val holdMillis = (holdDurationSeconds.coerceAtLeast(1)) * 1000L
                 awaitEachGesture {
@@ -1406,12 +1432,12 @@ private fun ActiveZenDesktop(
                     holdProgress = 0f
                 }
             }
-            .statusBarsPadding()
-            .navigationBarsPadding()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 24.dp, vertical = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
@@ -1430,7 +1456,7 @@ private fun ActiveZenDesktop(
                         fontSize = 76.sp,
                         fontWeight = FontWeight.Light,
                         fontFamily = FontFamily.SansSerif,
-                        color = Color.White,
+                        color = colorScheme.onSurface,
                         letterSpacing = (-2).sp
                     )
                     if (!use24Hour) {
@@ -1439,7 +1465,7 @@ private fun ActiveZenDesktop(
                             text = amPmFormat?.format(currentTime)?.uppercase() ?: "",
                             fontSize = 20.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = Color.White.copy(alpha = 0.75f),
+                            color = colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(bottom = 14.dp)
                         )
                     }
@@ -1448,7 +1474,7 @@ private fun ActiveZenDesktop(
                 Text(
                     text = dateFormat.format(currentTime),
                     style = typography.titleMedium.copy(fontWeight = FontWeight.Normal),
-                    color = Color(0xFF9E9E9E)
+                    color = colorScheme.onSurfaceVariant
                 )
 
                 if (showBatteryIndicator) {
@@ -1457,7 +1483,7 @@ private fun ActiveZenDesktop(
                         isCharging -> colorScheme.primary
                         batteryLevel <= 15 -> Color(0xFFFF5252)
                         batteryLevel <= 20 -> Color(0xFFFFAB40)
-                        else -> Color.White.copy(alpha = 0.85f)
+                        else -> colorScheme.onSurface
                     }
                     Row(
                         modifier = Modifier.padding(vertical = 4.dp),
@@ -1490,8 +1516,8 @@ private fun ActiveZenDesktop(
                 ) {
                     Surface(
                         shape = CircleShape,
-                        color = if (isInfinite || remainingMillis > 0L) Color(0xFF1E2024) else colorScheme.primaryContainer,
-                        border = BorderStroke(1.dp, Color(0xFF2A2C32))
+                        color = if (isInfinite || remainingMillis > 0L) colorScheme.surfaceContainerHigh else colorScheme.primaryContainer,
+                        border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -1504,7 +1530,7 @@ private fun ActiveZenDesktop(
                                     else R.drawable.check_fill0
                                 ),
                                 contentDescription = null,
-                                tint = if (remainingMillis == 0L && !isInfinite) colorScheme.primary else Color(0xFFE0E0E0),
+                                tint = if (remainingMillis == 0L && !isInfinite) colorScheme.onPrimaryContainer else colorScheme.onSurface,
                                 modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(8.dp))
@@ -1528,7 +1554,7 @@ private fun ActiveZenDesktop(
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = FontFamily.Monospace
                                 ),
-                                color = if (remainingMillis == 0L && !isInfinite) colorScheme.primary else Color(0xFFE0E0E0)
+                                color = if (remainingMillis == 0L && !isInfinite) colorScheme.onPrimaryContainer else colorScheme.onSurface
                             )
                         }
                     }
@@ -1548,7 +1574,7 @@ private fun ActiveZenDesktop(
                     Text(
                         text = "No apps whitelisted\nFocus on your environment",
                         style = typography.bodyMedium,
-                        color = Color(0xFF757575),
+                        color = colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                 } else {
@@ -1583,7 +1609,7 @@ private fun ActiveZenDesktop(
                                 fontSize = 21.sp,
                                 fontWeight = FontWeight.Medium,
                                 letterSpacing = 0.5.sp,
-                                color = Color(0xFFE8E8EC),
+                                color = colorScheme.onSurface,
                                 textAlign = textAlignment,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1615,12 +1641,12 @@ private fun ActiveZenDesktop(
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     letterSpacing = 0.5.sp,
-                                    color = Color(0xFF9E9EA4)
+                                    color = colorScheme.onSurfaceVariant
                                 )
                                 Icon(
                                     painter = painterResource(R.drawable.arrow_forward_big),
                                     contentDescription = null,
-                                    tint = Color(0xFF9E9EA4),
+                                    tint = colorScheme.onSurfaceVariant,
                                     modifier = Modifier
                                         .size(12.dp)
                                         .graphicsLayer { rotationZ = if (isAppListExpanded) -90f else 90f }
@@ -1644,14 +1670,14 @@ private fun ActiveZenDesktop(
                             .fillMaxWidth(0.35f)
                             .height(3.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFF26282E)),
+                            .background(colorScheme.surfaceContainerHighest),
                         contentAlignment = Alignment.CenterStart
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(holdProgress)
                                 .fillMaxHeight()
-                                .background(Color.White)
+                                .background(colorScheme.primary)
                         )
                     }
                 }
@@ -1668,8 +1694,7 @@ private fun ActiveZenDesktop(
                             onExitRequested()
                         },
                         shape = CircleShape,
-                        color = Color(0xFF1F2128),
-                        border = BorderStroke(1.dp, Color(0xFF333640)),
+                        color = colorScheme.primary,
                         modifier = Modifier
                             .fillMaxWidth(0.6f)
                             .height(48.dp)
@@ -1685,14 +1710,14 @@ private fun ActiveZenDesktop(
                                     else R.drawable.key_fill0
                                 ),
                                 contentDescription = null,
-                                tint = Color(0xFFCCCCCC),
+                                tint = colorScheme.onPrimary,
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = if (!isInfinite && remainingMillis == 0L) "Complete & Exit" else "Exit Zen Mode",
                                 style = typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
-                                color = Color.White
+                                color = colorScheme.onPrimary
                             )
                         }
                     }

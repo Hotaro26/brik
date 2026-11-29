@@ -33,6 +33,11 @@ object ThemePreferences {
     private const val KEY_MATERIAL_SHAPES_RANDOM_WINDOW = "pref_material_shapes_random_window"
     private const val KEY_MATERIAL_SHAPE_TYPE = "pref_material_shape_type"
 
+    const val THEME_MODE_SYSTEM = 0
+    const val THEME_MODE_LIGHT = 1
+    const val THEME_MODE_DARK = 2
+    const val THEME_MODE_AMOLED = 3
+
     // Defaults: 0 = System, "dynamic" = Material You, FLOATING = Default
     private val _themeMode = MutableStateFlow(0)
     val themeMode: StateFlow<Int> = _themeMode.asStateFlow()

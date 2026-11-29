@@ -110,6 +110,10 @@ fun BrikGlassNavBar(
                 scrollConnection = scrollConnection,
                 modifier = Modifier.wrapContentWidth(),
                 tabBarContentModifier = tabBarContentModifier,
+                elevations = FloatingTabBarDefaults.elevations(
+                    inlineElevation = 0.dp,
+                    expandedElevation = 0.dp,
+                ),
                 colors = FloatingTabBarDefaults.colors(
                     backgroundColor = backgroundColor,
                     accessoryBackgroundColor = backgroundColor,

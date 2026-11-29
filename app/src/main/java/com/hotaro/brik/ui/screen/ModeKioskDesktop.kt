@@ -19,6 +19,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import com.hotaro.brik.ui.theme.LocalIsAmoled
 import com.hotaro.brik.ui.component.RealFillBatteryIcon
 import com.hotaro.brik.ui.component.queryBatteryStatus
 import androidx.compose.foundation.BorderStroke
@@ -195,10 +200,42 @@ fun ModeKioskDesktop(
         launcherApps.filter { mode.kioskAllowedPackages.contains(it.packageName) }
     }
 
+    val isDark = colorScheme.surface.luminance() < 0.5f
+    val isAmoled = LocalIsAmoled.current
+    val desktopBackground = if (isAmoled) Color.Black else colorScheme.surface
+
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        DisposableEffect(isDark, isAmoled, desktopBackground) {
+            val window = (context as? Activity)?.window
+            if (window != null) {
+                val controller = WindowCompat.getInsetsController(window, view)
+                val prevLightStatus = controller.isAppearanceLightStatusBars
+                val prevLightNav = controller.isAppearanceLightNavigationBars
+                val prevStatusColor = window.statusBarColor
+                val prevNavColor = window.navigationBarColor
+
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
+                window.statusBarColor = desktopBackground.toArgb()
+                window.navigationBarColor = desktopBackground.toArgb()
+
+                onDispose {
+                    controller.isAppearanceLightStatusBars = prevLightStatus
+                    controller.isAppearanceLightNavigationBars = prevLightNav
+                    window.statusBarColor = prevStatusColor
+                    window.navigationBarColor = prevNavColor
+                }
+            } else {
+                onDispose {}
+            }
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0C0D10))
+            .background(desktopBackground)
             .pointerInput(exitHoldSec) {
                 val holdMillis = (exitHoldSec * 1000L).coerceAtLeast(1000L)
                 awaitEachGesture {
@@ -238,13 +275,13 @@ fun ModeKioskDesktop(
                     holdProgress = 0f
                 }
             }
-            .statusBarsPadding()
-            .navigationBarsPadding()
     ) {
         // Main Minimalist Content
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(horizontal = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -253,7 +290,7 @@ fun ModeKioskDesktop(
             // Profile Tag
             Surface(
                 shape = CircleShape,
-                color = Color.White.copy(alpha = 0.08f)
+                color = colorScheme.secondaryContainer
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
@@ -263,7 +300,7 @@ fun ModeKioskDesktop(
                     Icon(
                         painter = painterResource(R.drawable.mode_fill0),
                         contentDescription = null,
-                        tint = Color.White.copy(alpha = 0.8f),
+                        tint = colorScheme.onSecondaryContainer,
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
@@ -272,7 +309,7 @@ fun ModeKioskDesktop(
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 1.sp
                         ),
-                        color = Color.White.copy(alpha = 0.85f)
+                        color = colorScheme.onSecondaryContainer
                     )
                 }
             }
@@ -292,7 +329,7 @@ fun ModeKioskDesktop(
                         letterSpacing = (-2).sp,
                         fontFamily = FontFamily.Monospace
                     ),
-                    color = Color.White
+                    color = colorScheme.onSurface
                 )
                 if (!use24Hour) {
                     Spacer(Modifier.width(6.dp))
@@ -301,7 +338,7 @@ fun ModeKioskDesktop(
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         fontFamily = FontFamily.Monospace,
-                        color = Color.White.copy(alpha = 0.75f),
+                        color = colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 12.dp)
                     )
                 }
@@ -315,7 +352,7 @@ fun ModeKioskDesktop(
                     fontWeight = FontWeight.Medium,
                     letterSpacing = 0.5.sp
                 ),
-                color = Color.White.copy(alpha = 0.5f)
+                color = colorScheme.onSurfaceVariant
             )
 
             if (showBatteryIndicator) {
@@ -324,7 +361,7 @@ fun ModeKioskDesktop(
                     isCharging -> colorScheme.primary
                     batteryLevel <= 15 -> Color(0xFFFF5252)
                     batteryLevel <= 20 -> Color(0xFFFFAB40)
-                    else -> Color.White.copy(alpha = 0.85f)
+                    else -> colorScheme.onSurface
                 }
                 Row(
                     modifier = Modifier.padding(vertical = 4.dp),
@@ -365,7 +402,7 @@ fun ModeKioskDesktop(
                             letterSpacing = 0.5.sp,
                             lineHeight = 24.sp
                         ),
-                        color = Color.White.copy(alpha = 0.35f),
+                        color = colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -404,7 +441,7 @@ fun ModeKioskDesktop(
                                 fontSize = 19.sp,
                                 letterSpacing = 0.5.sp
                             ),
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = colorScheme.onSurface,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable(
@@ -440,12 +477,12 @@ fun ModeKioskDesktop(
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = 0.5.sp,
-                                color = Color.White.copy(alpha = 0.5f)
+                                color = colorScheme.onSurfaceVariant
                             )
                             Icon(
                                 painter = painterResource(R.drawable.arrow_forward_big),
                                 contentDescription = null,
-                                tint = Color.White.copy(alpha = 0.5f),
+                                tint = colorScheme.onSurfaceVariant,
                                 modifier = Modifier
                                     .size(12.dp)
                                     .graphicsLayer { rotationZ = if (isAppListExpanded) -90f else 90f }
@@ -462,7 +499,7 @@ fun ModeKioskDesktop(
                 Text(
                     text = "Press and hold anywhere to exit",
                     style = typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.2f),
+                    color = colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(bottom = 20.dp)
                 )
@@ -479,9 +516,9 @@ fun ModeKioskDesktop(
             ) {
                 CircularProgressIndicator(
                     progress = { holdProgress },
-                    color = Color.White,
+                    color = colorScheme.primary,
                     strokeWidth = 3.dp,
-                    trackColor = Color.White.copy(alpha = 0.15f),
+                    trackColor = colorScheme.surfaceVariant,
                     modifier = Modifier.size(80.dp)
                 )
             }
@@ -496,7 +533,7 @@ fun ModeKioskDesktop(
         ) {
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = Color(0xFF1E2028),
+                color = colorScheme.surfaceContainerHigh,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 24.dp)
@@ -519,7 +556,7 @@ fun ModeKioskDesktop(
                             fontWeight = FontWeight.Bold,
                             fontFamily = FontFamily.Monospace
                         ),
-                        color = Color.White
+                        color = colorScheme.onSurface
                     )
 
                     Spacer(Modifier.height(14.dp))
@@ -535,7 +572,7 @@ fun ModeKioskDesktop(
                             }
                         },
                         shape = CircleShape,
-                        color = Color.White,
+                        color = colorScheme.primary,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(48.dp)
@@ -544,7 +581,7 @@ fun ModeKioskDesktop(
                             Text(
                                 text = if (remainingMillis == 0L && endsAt > 0L) "Complete & Exit" else "Exit Focus Mode",
                                 style = typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                color = Color.Black
+                                color = colorScheme.onPrimary
                             )
                         }
                     }

@@ -56,6 +56,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
@@ -425,7 +426,8 @@ fun KeyScreen(
                                     Surface(
                                         shape = cookieShape(sides = 9, indentFactor = 0.86f),
                                         color = if (isUnlockPillVisible) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
-                                        shadowElevation = 8.dp,
+                                        shadowElevation = 0.dp,
+                                        tonalElevation = 0.dp,
                                         modifier = Modifier
                                             .scale(scale)
                                             .size(112.dp)
@@ -480,7 +482,8 @@ fun KeyScreen(
                                             onClick = { showUnlockSheet = true },
                                             shape = CircleShape,
                                             color = colorScheme.primary,
-                                            shadowElevation = (8 * pillAlpha).dp,
+                                            shadowElevation = 0.dp,
+                                            tonalElevation = 0.dp,
                                             enabled = isUnlockPillVisible,
                                             modifier = Modifier
                                                 .graphicsLayer {
@@ -518,7 +521,8 @@ fun KeyScreen(
                                 Surface(
                                     shape = zenCookieShape,
                                     color = if (isZenActive) colorScheme.primary else colorScheme.surfaceContainerHigh,
-                                    shadowElevation = 8.dp,
+                                    shadowElevation = 0.dp,
+                                    tonalElevation = 0.dp,
                                     modifier = Modifier
                                         .scale(scale)
                                         .size(112.dp)
@@ -581,7 +585,8 @@ fun KeyScreen(
                                     shape = CircleShape,
                                     color = if (isZenActive) colorScheme.primaryContainer else colorScheme.primary,
                                     contentColor = if (isZenActive) colorScheme.onPrimaryContainer else colorScheme.onPrimary,
-                                    shadowElevation = 8.dp,
+                                    shadowElevation = 0.dp,
+                                    tonalElevation = 0.dp,
                                     modifier = Modifier.height(52.dp)
                                 ) {
                                     Row(
@@ -695,11 +700,12 @@ fun KeyScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         items(lockedBags, key = { it.id }) { lock ->
-                            ElevatedCard(
+                            Card(
                                 shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.elevatedCardColors(
+                                colors = CardDefaults.cardColors(
                                     containerColor = colorScheme.surfaceContainerHigh
                                 ),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(

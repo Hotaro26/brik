@@ -475,8 +475,9 @@ fun SettingsScreen(
             val currentIconOption = AppIconManager.icons.find { it.id == currentAppIcon } ?: AppIconManager.icons.first()
 
             val themeSubtitle = when (currentThemeMode) {
-                1 -> "Light"
-                2 -> "Dark (AMOLED)"
+                ThemePreferences.THEME_MODE_LIGHT -> "Light"
+                ThemePreferences.THEME_MODE_DARK -> "Dark"
+                ThemePreferences.THEME_MODE_AMOLED -> "AMOLED"
                 else -> "System Default"
             }
 
@@ -1741,9 +1742,10 @@ fun SettingsScreen(
                 )
 
                 val themeOptions = listOf(
-                    Triple("System Default", 0, "Follow system light/dark settings"),
-                    Triple("Light", 1, "Crisp light appearance"),
-                    Triple("Dark", 2, "AMOLED pitch black appearance")
+                    Triple("System Default", ThemePreferences.THEME_MODE_SYSTEM, "Follow system light/dark settings"),
+                    Triple("Light", ThemePreferences.THEME_MODE_LIGHT, "Crisp light appearance"),
+                    Triple("Dark", ThemePreferences.THEME_MODE_DARK, "Material dark appearance"),
+                    Triple("AMOLED", ThemePreferences.THEME_MODE_AMOLED, "AMOLED pitch black appearance")
                 )
 
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

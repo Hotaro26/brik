@@ -44,6 +44,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import com.hotaro.brik.ui.theme.LocalIsAmoled
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -78,7 +79,8 @@ fun AboutWindow(
     val context = LocalContext.current
     val view = LocalView.current
     val isDark = colorScheme.surface.luminance() < 0.5f
-    val appBackground = if (isDark) Color.Black else colorScheme.surface
+    val isAmoled = LocalIsAmoled.current
+    val appBackground = if (isAmoled) Color.Black else colorScheme.surface
 
     val appVersion = remember(context) {
         try {

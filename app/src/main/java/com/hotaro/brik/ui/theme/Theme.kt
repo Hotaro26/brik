@@ -5,8 +5,10 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
@@ -544,8 +546,30 @@ val MonochromeDarkColors = darkColorScheme(
     surfaceContainerHighest = mono_dark_surfaceContainerHighest
 )
 
-fun getPalette(darkTheme: Boolean, paletteName: String): ColorScheme {
-    return when (paletteName) {
+val LocalIsAmoled = compositionLocalOf { false }
+
+fun ColorScheme.toAmoled(): ColorScheme = this.copy(
+    background = Color.Black,
+    surface = Color.Black,
+    surfaceContainerLowest = Color.Black,
+    surfaceContainerLow = Color(0xFF101010),
+    surfaceContainer = Color(0xFF151515),
+    surfaceContainerHigh = Color(0xFF1C1C1C),
+    surfaceContainerHighest = Color(0xFF242424)
+)
+
+fun ColorScheme.toMaterialDark(): ColorScheme = this.copy(
+    background = Color(0xFF141216),
+    surface = Color(0xFF141216),
+    surfaceContainerLowest = Color(0xFF0F0D11),
+    surfaceContainerLow = Color(0xFF1D1B20),
+    surfaceContainer = Color(0xFF222025),
+    surfaceContainerHigh = Color(0xFF2C2A30),
+    surfaceContainerHighest = Color(0xFF37343B)
+)
+
+fun getPalette(darkTheme: Boolean, paletteName: String, isAmoled: Boolean = false): ColorScheme {
+    val base = when (paletteName) {
         "classic" -> if (darkTheme) ClassicDarkColors else ClassicLightColors
         "cherry" -> if (darkTheme) CherryDarkColors else CherryLightColors
         "navy" -> if (darkTheme) NavyDarkColors else NavyLightColors
@@ -557,6 +581,11 @@ fun getPalette(darkTheme: Boolean, paletteName: String): ColorScheme {
         "brik" -> if (darkTheme) BrikDarkColors else BrikLightColors
         else -> if (darkTheme) BrikDarkColors else BrikLightColors
     }
+    return if (darkTheme) {
+        if (isAmoled) base.toAmoled() else base.toMaterialDark()
+    } else {
+        base
+    }
 }
 
 @Composable
@@ -565,31 +594,26 @@ fun BrikTheme(
     paletteName: String = ThemePreferences.colorPalette.collectAsState().value,
     content: @Composable () -> Unit
 ) {
-    val darkTheme = when (themeMode) {
-        1 -> false // Light
-        2 -> true  // Dark
-        else -> isSystemInDarkTheme() // System
+    val systemInDark = isSystemInDarkTheme()
+    val isDark = when (themeMode) {
+        ThemePreferences.THEME_MODE_LIGHT -> false
+        ThemePreferences.THEME_MODE_DARK -> true
+        ThemePreferences.THEME_MODE_AMOLED -> true
+        else -> systemInDark
     }
+    val isAmoled = themeMode == ThemePreferences.THEME_MODE_AMOLED
 
     val context = LocalContext.current
     val colorScheme = when {
         (paletteName == "dynamic" || paletteName == "default") && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val dynamic = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            if (darkTheme) {
-                dynamic.copy(
-                    background = Color.Black,
-                    surface = Color.Black,
-                    surfaceContainerLowest = Color.Black,
-                    surfaceContainerLow = Color(0xFF101010),
-                    surfaceContainer = Color(0xFF151515),
-                    surfaceContainerHigh = Color(0xFF1C1C1C),
-                    surfaceContainerHighest = Color(0xFF242424)
-                )
+            val dynamic = if (isDark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            if (isDark && isAmoled) {
+                dynamic.toAmoled()
             } else {
                 dynamic
             }
         }
-        else -> getPalette(darkTheme, paletteName)
+        else -> getPalette(isDark, paletteName, isAmoled)
     }
 
     val view = LocalView.current
@@ -598,17 +622,25 @@ fun BrikTheme(
             val window = (context as? Activity)?.window
             if (window != null) {
                 val controller = WindowCompat.getInsetsController(window, view)
-                controller.isAppearanceLightStatusBars = !darkTheme
-                controller.isAppearanceLightNavigationBars = !darkTheme
-                val topColor = if (darkTheme) android.graphics.Color.BLACK else colorScheme.secondaryContainer.toArgb()
+                controller.isAppearanceLightStatusBars = !isDark
+                controller.isAppearanceLightNavigationBars = !isDark
+                val topColor = when {
+                    isAmoled -> android.graphics.Color.BLACK
+                    isDark -> colorScheme.surfaceContainerLowest.toArgb()
+                    else -> colorScheme.secondaryContainer.toArgb()
+                }
                 window.statusBarColor = topColor
                 window.decorView.setBackgroundColor(topColor)
             }
         }
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalIsAmoled provides isAmoled
+    ) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            content = content
+        )
+    }
 }

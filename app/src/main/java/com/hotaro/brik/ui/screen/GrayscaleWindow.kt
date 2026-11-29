@@ -62,6 +62,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import com.hotaro.brik.ui.theme.LocalIsAmoled
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -108,7 +109,8 @@ fun GrayscaleWindow(
     val context = LocalContext.current
     val pm = context.packageManager
     val isDark = colorScheme.surface.luminance() < 0.5f
-    val appBackground = if (isDark) Color.Black else colorScheme.surface
+    val isAmoled = LocalIsAmoled.current
+    val appBackground = if (isAmoled) Color.Black else colorScheme.surface
 
     val isSystemwideEnabled by GrayscaleManager.isSystemwideEnabled.collectAsState()
     val systemwideExceptions by GrayscaleManager.systemwideExceptions.collectAsState()

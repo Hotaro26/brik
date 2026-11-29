@@ -48,6 +48,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.hotaro.brik.ui.theme.ThemePreferences
+import com.hotaro.brik.ui.theme.LocalIsAmoled
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,19 +67,22 @@ fun RoundedPullRefreshPage(
     val view = LocalView.current
     val density = LocalDensity.current
     val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val isAmoled = LocalIsAmoled.current
 
     val actualContainerColor = if (containerColor != Color.Unspecified) {
         containerColor
-    } else if (isDark) {
+    } else if (isAmoled) {
         Color.Black
+    } else if (isDark) {
+        MaterialTheme.colorScheme.surfaceContainerLowest
     } else {
         MaterialTheme.colorScheme.secondaryContainer
     }
 
     val actualPageColor = if (pageColor != Color.Unspecified) {
         pageColor
-    } else if (isDark) {
-        MaterialTheme.colorScheme.surface
+    } else if (isAmoled) {
+        Color.Black
     } else {
         MaterialTheme.colorScheme.surface
     }

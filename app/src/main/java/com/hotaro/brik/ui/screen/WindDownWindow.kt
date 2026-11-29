@@ -61,6 +61,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import com.hotaro.brik.ui.theme.LocalIsAmoled
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
@@ -104,7 +105,8 @@ fun WindDownWindow(
     val context = LocalContext.current
     val activity = context as? Activity
     val isDark = colorScheme.surface.luminance() < 0.5f
-    val appBackground = if (isDark) Color.Black else colorScheme.surface
+    val isAmoled = LocalIsAmoled.current
+    val appBackground = if (isAmoled) Color.Black else colorScheme.surface
 
     val isEnabled by WindDownManager.isEnabled.collectAsState()
     val sleepHour by WindDownManager.sleepHour.collectAsState()
