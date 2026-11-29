@@ -66,7 +66,7 @@ if [ ! -f "${FOSS_APK}" ] || [ ! -f "${FULL_APK}" ]; then
 fi
 
 # 4. Verify embedded revision
-EMBEDDED_REVISION="$(unzip -p "${FOSS_APK}" META-INF/version-control-info.textproto 2>/dev/null | grep revision | tr -d ' "revision:' || echo "unknown")"
+EMBEDDED_REVISION="$(unzip -p "${FOSS_APK}" META-INF/version-control-info.textproto 2>/dev/null | awk -F'"' '/revision:/ {print $2}' || echo "unknown")"
 echo ""
 echo "🔍 Embedded Git revision: ${EMBEDDED_REVISION}"
 if [ "${EMBEDDED_REVISION}" != "${COMMIT_HASH}" ]; then
