@@ -1,0 +1,5 @@
+- Mandatory selection validation and editable names in configure
+- Hide vs suspend toggle for routines and focus modes
+- Physical QR enforcement for DPM and emergency keys
+- Camera scanner viewport and control improvements
+- Salted security hashing and package uninstall receivers

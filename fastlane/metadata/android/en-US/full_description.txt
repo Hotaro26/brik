@@ -1,0 +1,12 @@
+Brik is a privileged Android digital enforcement and focus application engineered to eliminate compulsive digital distractions through immutable commitment.
+
+Rather than relying on easily bypassable timers, accessibility services, or overlay permissions, Brik interfaces directly with Android platform management APIs—including Device Policy Manager (Device Owner), Dhizuku, Shizuku, and Root—to enforce operating-system-level package suspension, app concealment, and uninstallation protection.
+
+<b>Key Features:</b>
+• <b>Immutable Locking:</b> Seal app bags using secret passphrases, randomized physical QR tokens, or external barcodes.
+• <b>Privileged Architecture:</b> Utilizes Device Owner / Device Policy Manager, Dhizuku, Shizuku, and Root (libsu) to suspend and hide apps at the OS level.
+• <b>Anti-Uninstall Protection:</b> Prevent uninstallation of restricted apps and Brik itself while active.
+• <b>Flexible Key Schemes:</b> Physical QR tokens, time-delayed emergency keys, and common key pairs.
+• <b>Kiosk & Zen Modes:</b> Lock down the launcher into single-app or restricted multi-app kiosk states with incoming call handling and assistive quick controls.
+• <b>App Bags & Routines:</b> Schedule automated focus sessions or create persistent application isolation bags.
+• <b>Modern UI:</b> Clean Material 3 Expressive interface with dynamic color schemes, shape customization, and fluid animations.
