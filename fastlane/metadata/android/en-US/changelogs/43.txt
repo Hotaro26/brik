@@ -1,0 +1,2 @@
+- Disable AGP dependency metadata signing block for reproducible builds
+- Fastlane phone screenshots added
