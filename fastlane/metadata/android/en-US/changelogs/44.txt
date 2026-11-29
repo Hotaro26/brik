@@ -1,0 +1,5 @@
+- Added Material 3 Dark theme alongside AMOLED dark in theme preferences
+- Complete dynamic light, dark, and AMOLED theming for Kiosk/Lockdown and Zen desktops
+- Redesigned "Exit Zen Mode" button with filled Monet primary styling
+- Removed elevation shadows from Keys, navigation bars, and Zen floating pill
+- Smooth animated scroll unhide/hide for "Enter Zen" pill label

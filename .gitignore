@@ -12,3 +12,4 @@
 *.jks
 *.keystore
 /keys
+com.hotaro.brik.yml
