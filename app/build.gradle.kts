@@ -72,6 +72,13 @@ android {
     buildFeatures {
         compose = true
     }
+
+    dependenciesInfo {
+        // Strip AGP's "Dependency metadata" signing block from the APK.
+        // F-Droid's suss scanner rejects APKs that contain this extra signing block.
+        includeInApk = false
+        includeInBundle = false
+    }
 }
 
 composeCompiler {
