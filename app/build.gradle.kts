@@ -40,6 +40,16 @@ android {
         }
     }
 
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("full") {
+            dimension = "distribution"
+        }
+        create("foss") {
+            dimension = "distribution"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
@@ -96,7 +106,7 @@ dependencies {
     implementation(libs.hiddenApiBypass)
     implementation(libs.libsu.core)
     implementation(libs.zxing.core)
-    implementation(libs.mlkit.barcode.scanning)
+    "fullImplementation"(libs.mlkit.barcode.scanning)
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)

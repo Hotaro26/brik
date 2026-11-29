@@ -2,14 +2,7 @@ package com.hotaro.brik.util
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.annotation.OptIn
-import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageProxy
-import com.google.android.gms.tasks.Tasks
-import com.google.mlkit.vision.barcode.BarcodeScannerOptions
-import com.google.mlkit.vision.barcode.BarcodeScanning
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.common.InputImage
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
@@ -86,21 +79,6 @@ object QrUtils {
         )
     }
 
-    // Google ML Kit Barcode Scanner configured for QR Code + Book ISBN (EAN-13) & 1D barcodes
-    private val mlKitScanner by lazy {
-        val options = BarcodeScannerOptions.Builder()
-            .setBarcodeFormats(
-                Barcode.FORMAT_QR_CODE,
-                Barcode.FORMAT_EAN_13,  // Standard Book ISBN
-                Barcode.FORMAT_EAN_8,
-                Barcode.FORMAT_UPC_A,
-                Barcode.FORMAT_UPC_E,
-                Barcode.FORMAT_CODE_128
-            )
-            .build()
-        BarcodeScanning.getClient(options)
-    }
-
     fun decodeImageProxy(image: ImageProxy, engine: QrEngine = QrEngine.GOOGLE_ML_KIT): String? {
         return when (engine) {
             QrEngine.GOOGLE_ML_KIT -> {
@@ -112,16 +90,8 @@ object QrUtils {
         }
     }
 
-    @OptIn(ExperimentalGetImage::class)
     fun decodeWithMlKit(image: ImageProxy): String? {
-        return try {
-            val mediaImage = image.image ?: return null
-            val inputImage = InputImage.fromMediaImage(mediaImage, image.imageInfo.rotationDegrees)
-            val barcodes = Tasks.await(mlKitScanner.process(inputImage))
-            barcodes.firstOrNull { !it.rawValue.isNullOrBlank() }?.rawValue
-        } catch (_: Throwable) {
-            null
-        }
+        return MlKitBridge.decodeWithMlKit(image)
     }
 
     fun decodeWithZxing(image: ImageProxy): String? {

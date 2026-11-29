@@ -1233,51 +1233,53 @@ fun KeysWindow(
                     TomatoSectionHeader(title = "QR CODE & SCANNER")
 
                     // Barcode & QR Scanner Engine Selector
-                    val scannerEngine by ScannerPreferences.engine.collectAsState()
-                    TomatoSettingsItem(
-                        title = "Barcode Scanner Engine",
-                        subtitle = if (scannerEngine == QrEngine.GOOGLE_ML_KIT) {
-                            "Google ML Kit • High speed, handles angles, blur & Book ISBN"
-                        } else {
-                            "ZXing Engine • Classic open-source parser"
-                        },
-                        leadingIcon = R.drawable.qr_code_scanner_fill0,
-                        iconContainerColor = if (scannerEngine == QrEngine.GOOGLE_ML_KIT) colorScheme.primaryContainer else colorScheme.secondaryContainer,
-                        iconTint = if (scannerEngine == QrEngine.GOOGLE_ML_KIT) colorScheme.primary else colorScheme.onSecondaryContainer,
-                        trailingContent = {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                Surface(
-                                    shape = CircleShape,
-                                    color = if (scannerEngine == QrEngine.GOOGLE_ML_KIT) colorScheme.primary else colorScheme.secondary
+                    if (com.hotaro.brik.util.MlKitBridge.IS_SUPPORTED) {
+                        val scannerEngine by ScannerPreferences.engine.collectAsState()
+                        TomatoSettingsItem(
+                            title = "Barcode Scanner Engine",
+                            subtitle = if (scannerEngine == QrEngine.GOOGLE_ML_KIT) {
+                                "Google ML Kit • High speed, handles angles, blur & Book ISBN"
+                            } else {
+                                "ZXing Engine • Classic open-source parser"
+                            },
+                            leadingIcon = R.drawable.qr_code_scanner_fill0,
+                            iconContainerColor = if (scannerEngine == QrEngine.GOOGLE_ML_KIT) colorScheme.primaryContainer else colorScheme.secondaryContainer,
+                            iconTint = if (scannerEngine == QrEngine.GOOGLE_ML_KIT) colorScheme.primary else colorScheme.onSecondaryContainer,
+                            trailingContent = {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text(
-                                        text = if (scannerEngine == QrEngine.GOOGLE_ML_KIT) "ML Kit" else "ZXing",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colorScheme.onPrimary,
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                    )
-                                }
-                                BrikSwitch(
-                                    checked = scannerEngine == QrEngine.GOOGLE_ML_KIT,
-                                    onCheckedChange = { isMlKit ->
-                                        ScannerPreferences.setEngine(
-                                            context,
-                                            if (isMlKit) QrEngine.GOOGLE_ML_KIT else QrEngine.ZXING
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (scannerEngine == QrEngine.GOOGLE_ML_KIT) colorScheme.primary else colorScheme.secondary
+                                    ) {
+                                        Text(
+                                            text = if (scannerEngine == QrEngine.GOOGLE_ML_KIT) "ML Kit" else "ZXing",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colorScheme.onPrimary,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                         )
                                     }
-                                )
+                                    BrikSwitch(
+                                        checked = scannerEngine == QrEngine.GOOGLE_ML_KIT,
+                                        onCheckedChange = { isMlKit ->
+                                            ScannerPreferences.setEngine(
+                                                context,
+                                                if (isMlKit) QrEngine.GOOGLE_ML_KIT else QrEngine.ZXING
+                                            )
+                                        }
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(20.dp),
+                            onClick = {
+                                val next = if (scannerEngine == QrEngine.GOOGLE_ML_KIT) QrEngine.ZXING else QrEngine.GOOGLE_ML_KIT
+                                ScannerPreferences.setEngine(context, next)
                             }
-                        },
-                        shape = RoundedCornerShape(20.dp),
-                        onClick = {
-                            val next = if (scannerEngine == QrEngine.GOOGLE_ML_KIT) QrEngine.ZXING else QrEngine.GOOGLE_ML_KIT
-                            ScannerPreferences.setEngine(context, next)
-                        }
-                    )
+                        )
+                    }
 
                     ElevatedCard(
                         shape = RoundedCornerShape(20.dp),

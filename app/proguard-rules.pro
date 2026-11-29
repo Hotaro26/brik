@@ -24,6 +24,8 @@
 -dontwarn android.app.ActivityThread
 -dontwarn android.app.ContextImpl
 -dontwarn android.app.LoadedApk
+-dontwarn com.google.mlkit.**
+-dontwarn com.google.android.gms.**
 
 -keep class rikka.shizuku.** { *; }
 -keep interface rikka.shizuku.** { *; }
