@@ -15,7 +15,7 @@
       <div class="brand-section" id="nav-brand-btn" role="button" tabindex="0">
         <img src="./brik_icon.svg" alt="Brik Logo" class="brand-logo" />
         <span class="brand-title">Brik</span>
-        <span class="version-tag" id="header-version">v2.2.6</span>
+        <span class="version-tag dynamic-latest-version" id="header-version">v2.2.6</span>
       </div>
 
       <nav class="nav-tab-links">
@@ -52,7 +52,7 @@
 
         <m3e-button variant="filled" id="top-download-btn">
           <span class="material-symbols-outlined" slot="icon">download</span>
-          Download
+          <span id="top-download-label">Download <span class="dynamic-latest-version">v2.2.6</span></span>
         </m3e-button>
       </div>
     </header>
@@ -75,7 +75,7 @@
             </m3e-button>
             <m3e-button variant="outlined" id="home-download-btn">
               <span class="material-symbols-outlined" slot="icon">download</span>
-              Download
+              <span id="home-download-label">Download <span class="dynamic-latest-version">v2.2.6</span></span>
             </m3e-button>
           </div>
         </div>
@@ -236,7 +236,7 @@
               </m3e-button>
               <m3e-button variant="outlined" id="hero-download-btn" href="#downloads">
                 <span class="material-symbols-outlined" slot="icon">apk_install</span>
-                <span id="hero-download-label">Download APK (v2.2.6)</span>
+                <span id="hero-download-label">Download APK (<span class="dynamic-latest-version">v2.2.6</span>)</span>
               </m3e-button>
             </div>
           </section>
@@ -426,7 +426,7 @@
             </p>
             <m3e-callout variant="primary" shape="rounded">
               <span class="material-symbols-outlined" slot="icon">lock_clock</span>
-              <span slot="label">New in v2.2.6: Auto-Start on Screen Lock</span>
+              <span slot="label">New in <span class="dynamic-latest-version">v2.2.6</span>: Auto-Start on Screen Lock</span>
               Enable the <strong>Auto-Start on Screen Lock</strong> toggle to automatically resume your active routine the moment you turn off your phone screen. If you temporarily pause a routine, customize a resume slider (0, 5, 10, 15, or 20 minutes) to prevent accidental infinite pauses.
             </m3e-callout>
           </section>
@@ -567,7 +567,7 @@
               <m3e-expansion-panel>
                 <span slot="header" class="faq-question">Why did unhidden apps stay greyed out on some launchers?</span>
                 <div style="padding: 1rem 0; line-height: 1.6; color: var(--md-sys-color-on-surface-variant);">
-                  In v2.2.6, Brik introduced an automatic unhide-to-hide state cycle upon screen lock. This forces <code>PackageManagerService</code> to broadcast package removal events to OEM launchers (MIUI, HyperOS, OneUI), completely dropping greyed-out icons.
+                  In <span class="dynamic-latest-version">v2.2.6</span>, Brik introduced an automatic unhide-to-hide state cycle upon screen lock. This forces <code>PackageManagerService</code> to broadcast package removal events to OEM launchers (MIUI, HyperOS, OneUI), completely dropping greyed-out icons.
                 </div>
               </m3e-expansion-panel>
 
@@ -588,7 +588,7 @@
                 Downloads & Release Verification
               </h2>
               <div style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; color: var(--md-sys-color-on-surface-variant);">
-                <span class="version-tag" id="download-release-tag">v2.2.6</span>
+                <span class="version-tag dynamic-latest-version" id="download-release-tag">v2.2.6</span>
                 <span id="download-release-date">Latest Release</span>
               </div>
             </div>

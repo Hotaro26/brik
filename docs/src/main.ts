@@ -281,73 +281,95 @@ document.addEventListener('DOMContentLoaded', () => {
   // ========================================================
   // DYNAMIC GITHUB RELEASES AUTO-FETCHING
   // ========================================================
+  function applyReleaseData(release: GitHubRelease) {
+    const tagName = release.tag_name || 'v2.2.6';
+    const formattedDate = new Date(release.published_at).toLocaleDateString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric'
+    });
+
+    // Update ALL dynamic version placeholders across the website
+    document.querySelectorAll('.dynamic-latest-version').forEach(el => {
+      el.textContent = tagName;
+    });
+
+    const headerVer = document.getElementById('header-version');
+    if (headerVer) headerVer.textContent = tagName;
+
+    const heroLabel = document.getElementById('hero-download-label');
+    if (heroLabel) heroLabel.textContent = `Download APK (${tagName})`;
+
+    const dlTag = document.getElementById('download-release-tag');
+    if (dlTag) dlTag.textContent = tagName;
+
+    const dlDate = document.getElementById('download-release-date');
+    if (dlDate) dlDate.textContent = `Released ${formattedDate}`;
+
+    const fossHashMatch = release.body ? release.body.match(/FOSS APK[^\n]*\n\s*([a-f0-9]{64})/i) : null;
+    const fullHashMatch = release.body ? release.body.match(/Full APK[^\n]*\n\s*([a-f0-9]{64})/i) : null;
+
+    const fullAsset = release.assets.find(a => a.name.includes('full') && a.name.endsWith('.apk')) ||
+                      release.assets.find(a => a.name.endsWith('.apk'));
+    const fossAsset = release.assets.find(a => a.name.includes('foss') && a.name.endsWith('.apk'));
+
+    if (fullAsset) {
+      const fullSizeMb = (fullAsset.size / (1024 * 1024)).toFixed(1);
+      const fullBtn = document.getElementById('download-full-btn');
+      if (fullBtn) fullBtn.setAttribute('href', fullAsset.browser_download_url);
+
+      const fullLabel = document.getElementById('download-full-label');
+      if (fullLabel) fullLabel.textContent = `Download ${fullAsset.name} (${fullSizeMb} MB)`;
+
+      if (fullHashMatch && fullHashMatch[1]) {
+        const hashText = document.getElementById('download-full-hash-text');
+        if (hashText) hashText.textContent = `SHA-256: ${fullHashMatch[1]}`;
+
+        const copyBtn = document.getElementById('download-full-copy-btn');
+        if (copyBtn) copyBtn.setAttribute('data-clipboard', fullHashMatch[1]);
+      }
+    }
+
+    if (fossAsset) {
+      const fossSizeMb = (fossAsset.size / (1024 * 1024)).toFixed(1);
+      const fossBtn = document.getElementById('download-foss-btn');
+      if (fossBtn) fossBtn.setAttribute('href', fossAsset.browser_download_url);
+
+      const fossLabel = document.getElementById('download-foss-label');
+      if (fossLabel) fossLabel.textContent = `Download ${fossAsset.name} (${fossSizeMb} MB)`;
+
+      if (fossHashMatch && fossHashMatch[1]) {
+        const hashText = document.getElementById('download-foss-hash-text');
+        if (hashText) hashText.textContent = `SHA-256: ${fossHashMatch[1]}`;
+
+        const copyBtn = document.getElementById('download-foss-copy-btn');
+        if (copyBtn) copyBtn.setAttribute('data-clipboard', fossHashMatch[1]);
+      }
+    }
+
+    bindCopyButtons();
+  }
+
   async function fetchLatestGitHubRelease() {
+    // 1. Apply cached release data immediately to prevent network latency flash
+    try {
+      const cached = localStorage.getItem('brik-cached-latest-release');
+      if (cached) {
+        const release: GitHubRelease = JSON.parse(cached);
+        applyReleaseData(release);
+      }
+    } catch {
+      // ignore
+    }
+
+    // 2. Fetch fresh release metadata from GitHub
     try {
       const res = await fetch('https://api.github.com/repos/Hotaro26/brik/releases/latest');
       if (!res.ok) return;
 
       const release: GitHubRelease = await res.json();
-      const tagName = release.tag_name || 'v2.2.6';
-      const formattedDate = new Date(release.published_at).toLocaleDateString(undefined, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric'
-      });
-
-      const headerVer = document.getElementById('header-version');
-      if (headerVer) headerVer.textContent = tagName;
-
-      const heroLabel = document.getElementById('hero-download-label');
-      if (heroLabel) heroLabel.textContent = `Download APK (${tagName})`;
-
-      const dlTag = document.getElementById('download-release-tag');
-      if (dlTag) dlTag.textContent = tagName;
-
-      const dlDate = document.getElementById('download-release-date');
-      if (dlDate) dlDate.textContent = `Released ${formattedDate}`;
-
-      const fossHashMatch = release.body.match(/FOSS APK[^\n]*\n\s*([a-f0-9]{64})/i);
-      const fullHashMatch = release.body.match(/Full APK[^\n]*\n\s*([a-f0-9]{64})/i);
-
-      const fullAsset = release.assets.find(a => a.name.includes('full') && a.name.endsWith('.apk')) ||
-                        release.assets.find(a => a.name.endsWith('.apk'));
-      const fossAsset = release.assets.find(a => a.name.includes('foss') && a.name.endsWith('.apk'));
-
-      if (fullAsset) {
-        const fullSizeMb = (fullAsset.size / (1024 * 1024)).toFixed(1);
-        const fullBtn = document.getElementById('download-full-btn');
-        if (fullBtn) fullBtn.setAttribute('href', fullAsset.browser_download_url);
-
-        const fullLabel = document.getElementById('download-full-label');
-        if (fullLabel) fullLabel.textContent = `Download ${fullAsset.name} (${fullSizeMb} MB)`;
-
-        if (fullHashMatch && fullHashMatch[1]) {
-          const hashText = document.getElementById('download-full-hash-text');
-          if (hashText) hashText.textContent = `SHA-256: ${fullHashMatch[1]}`;
-
-          const copyBtn = document.getElementById('download-full-copy-btn');
-          if (copyBtn) copyBtn.setAttribute('data-clipboard', fullHashMatch[1]);
-        }
-      }
-
-      if (fossAsset) {
-        const fossSizeMb = (fossAsset.size / (1024 * 1024)).toFixed(1);
-        const fossBtn = document.getElementById('download-foss-btn');
-        if (fossBtn) fossBtn.setAttribute('href', fossAsset.browser_download_url);
-
-        const fossLabel = document.getElementById('download-foss-label');
-        if (fossLabel) fossLabel.textContent = `Download ${fossAsset.name} (${fossSizeMb} MB)`;
-
-        if (fossHashMatch && fossHashMatch[1]) {
-          const hashText = document.getElementById('download-foss-hash-text');
-          if (hashText) hashText.textContent = `SHA-256: ${fossHashMatch[1]}`;
-
-          const copyBtn = document.getElementById('download-foss-copy-btn');
-          if (copyBtn) copyBtn.setAttribute('data-clipboard', fossHashMatch[1]);
-        }
-      }
-
-      bindCopyButtons();
+      localStorage.setItem('brik-cached-latest-release', JSON.stringify(release));
+      applyReleaseData(release);
     } catch (e) {
       console.warn('Could not auto-fetch latest release from GitHub, keeping bundled values', e);
     }
