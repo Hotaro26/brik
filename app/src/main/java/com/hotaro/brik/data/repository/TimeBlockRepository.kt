@@ -314,8 +314,17 @@ class TimeBlockRepository(private val context: Context) {
 
         val updated = routine.copy(
             isEnabled = willBeEnabled,
-            pausedAtMillis = pausedAt
+            pausedAtMillis = pausedAt,
+            isActiveNow = false
         )
+
+        if (!willBeEnabled) {
+            val targetPackages = resolvePackages(routine.targetBagIds, routine.targetPackageNames)
+            PolicyBridgeManager.setPackagesHidden(context, targetPackages, false)
+            PolicyBridgeManager.suspendPackages(context, targetPackages, false)
+            PolicyBridgeManager.setUninstallBlocked(context, targetPackages, false)
+        }
+
         saveRoutine(updated)
         onResult(true, null)
     }
@@ -591,15 +600,14 @@ class TimeBlockRepository(private val context: Context) {
     }
 
     /**
-     * Re-enforces hiding on all packages that should be hidden (from active bags, routines, focus modes, limits).
-     * Also auto-starts any paused routines whose autoStartOnScreenLock is true if the routine schedule is currently active.
-     * Called whenever screen turns off / locks, so if an app was unhidden in phone Settings, it is immediately re-hidden.
+     * Called strictly when the screen turns off / locks (Intent.ACTION_SCREEN_OFF).
+     * Automatically resumes any paused routines that have autoStartOnScreenLock enabled
+     * if their scheduled time is still active.
      */
-    fun reEnforceLockedAndHiddenApps(context: Context) {
+    fun onScreenLocked(context: Context) {
         val appCtx = context.applicationContext
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
             try {
-                // Check if any paused routine should auto-start on screen lock
                 val nowCal = Calendar.getInstance()
                 val updatedRoutines = _routines.value.map { routine ->
                     if (!routine.isEnabled && routine.autoStartOnScreenLock && routine.pausedAtMillis != null) {
@@ -615,7 +623,23 @@ class TimeBlockRepository(private val context: Context) {
                 if (updatedRoutines != _routines.value) {
                     persistRoutines(updatedRoutines)
                 }
+                reEnforceLockedAndHiddenApps(appCtx)
+            } catch (e: Throwable) {
+                e.printStackTrace()
+            }
+        }
+    }
 
+    /**
+     * Re-enforces hiding on all packages that should be hidden (from active bags, active routines, focus modes, limits).
+     * Called when apps need hiding re-enforced (e.g. leaving settings, screen on).
+     * Note: Does NOT resume paused routines.
+     */
+    fun reEnforceLockedAndHiddenApps(context: Context) {
+        val appCtx = context.applicationContext
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            try {
+                val nowCal = Calendar.getInstance()
                 val allBags = bagRepository.bags.value
                 val bagsById = allBags.associateBy { it.id }
 

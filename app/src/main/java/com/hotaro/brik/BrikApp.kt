@@ -94,7 +94,7 @@ class BrikApp : Application() {
                 when (intent?.action) {
                     Intent.ACTION_SCREEN_OFF -> {
                         EmergencyManager.onScreenLocked(app)
-                        com.hotaro.brik.data.repository.TimeBlockRepository.getInstance(app).reEnforceLockedAndHiddenApps(app)
+                        com.hotaro.brik.data.repository.TimeBlockRepository.getInstance(app).onScreenLocked(app)
                     }
                     Intent.ACTION_USER_PRESENT -> {
                         com.hotaro.brik.data.repository.TimeBlockRepository.getInstance(app).reEnforceLockedAndHiddenApps(app)

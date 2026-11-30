@@ -28,7 +28,7 @@ class BrikAccessibilityService : AccessibilityService() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
-                com.hotaro.brik.data.repository.TimeBlockRepository.getInstance(applicationContext).reEnforceLockedAndHiddenApps(applicationContext)
+                com.hotaro.brik.data.repository.TimeBlockRepository.getInstance(applicationContext).onScreenLocked(applicationContext)
             }
         }
     }
