@@ -1,10 +1,10 @@
-# Brik — Agent Instructions & Release Guidelines
+# Brik — Agent Instructions For Release Guidelines
 
 This file defines the mandatory protocol for AI agents and developers working on Brik, particularly for builds, releases, and F-Droid maintenance.
 
 ---
 
-## 🛑 STRICT RELEASE PROTOCOL (F-Droid Reproducible Builds)
+## STRICT RELEASE PROTOCOL (F-Droid Reproducible Builds)
 
 F-Droid verifies release binaries against what it builds from source byte-for-byte. Any deviation in signing blocks, metadata, or Git revisions will fail F-Droid CI.
 
@@ -45,7 +45,7 @@ F-Droid verifies release binaries against what it builds from source byte-for-by
 
 ---
 
-## 📦 F-Droid Metadata Requirements (`metadata/com.hotaro.brik.yml`)
+## F-Droid Metadata Requirements (`metadata/com.hotaro.brik.yml`)
 
 1. **Commit Hash**: Must be the full 40-character Git SHA (never tags or branch names).
 2. **Inline Values**: Always keep `Binaries:` and `AllowedAPKSigningKeys:` on a single line (no block scalar or trailing spaces).
@@ -54,7 +54,7 @@ F-Droid verifies release binaries against what it builds from source byte-for-by
 
 ---
 
-## 🛠️ Build Commands Quick Reference
+## Build Commands Quick Reference
 - Standard build: `./gradlew assembleDebug`
 - Clean test: `./gradlew test`
 - Release build: `./scripts/build-release.sh`
