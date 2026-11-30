@@ -177,12 +177,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
   startSlideTimer();
 
-  // Tactile 3D Tilt Hover interaction on phone mockup
+  // Tactile 3D Tilt Hover interaction on phone mockup (desktops only)
   const mockupWrapper = document.querySelector<HTMLElement>('.home-mockup-wrapper');
   const phoneDevice = document.getElementById('phone-mockup');
 
   mockupWrapper?.addEventListener('mousemove', (e) => {
-    if (!phoneDevice) return;
+    if (!phoneDevice || window.innerWidth <= 768 || !window.matchMedia('(hover: hover)').matches) return;
     const rect = mockupWrapper.getBoundingClientRect();
     const x = e.clientX - rect.left - rect.width / 2;
     const y = e.clientY - rect.top - rect.height / 2;
@@ -400,10 +400,24 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
 
-  // Active Section Spy for Sidebar and Table of Contents
+  // Active Section Spy for Sidebar, Table of Contents, and Mobile Quick-Jump Nav
   const sections = document.querySelectorAll<HTMLElement>('section.doc-section, section.hero-banner');
   const navLinks = document.querySelectorAll<HTMLAnchorElement>('.sidebar-link');
   const tocLinks = document.querySelectorAll<HTMLAnchorElement>('.toc-link');
+  const mobileNavChips = document.querySelectorAll<HTMLAnchorElement>('.mobile-nav-chip');
+
+  // Handle smooth scroll clicks on mobile nav chips
+  mobileNavChips.forEach(chip => {
+    chip.addEventListener('click', (e) => {
+      e.preventDefault();
+      const href = chip.getAttribute('href');
+      if (href && href.startsWith('#')) {
+        const targetId = href.substring(1);
+        history.pushState(null, '', href);
+        showView('docs', targetId);
+      }
+    });
+  });
 
   const observer = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
@@ -424,6 +438,15 @@ document.addEventListener('DOMContentLoaded', () => {
             link.classList.add('active');
           } else {
             link.classList.remove('active');
+          }
+        });
+
+        mobileNavChips.forEach(chip => {
+          if (chip.getAttribute('href') === `#${id}`) {
+            chip.classList.add('active');
+            chip.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
+          } else {
+            chip.classList.remove('active');
           }
         });
       }

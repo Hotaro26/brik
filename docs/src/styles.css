@@ -52,11 +52,12 @@ body {
   -webkit-backdrop-filter: blur(16px);
   background-color: var(--md-sys-color-surface-container-low, rgba(28, 27, 31, 0.88));
   border-bottom: 1px solid var(--md-sys-color-outline-variant, rgba(255, 255, 255, 0.08));
-  padding: 0.65rem 1.5rem;
+  padding: 0.65rem clamp(0.75rem, 2vw, 1.5rem);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1.25rem;
+  gap: clamp(0.5rem, 1.5vw, 1.25rem);
+  width: 100%;
 }
 
 .brand-section {
@@ -202,7 +203,7 @@ body {
 
 .home-eyebrow {
   display: inline-block;
-  font-size: 2.75rem;
+  font-size: clamp(1.85rem, 6vw, 2.75rem);
   font-weight: 800;
   line-height: 1.3;
   letter-spacing: -0.03em;
@@ -214,7 +215,7 @@ body {
 }
 
 .home-headline {
-  font-size: 2.85rem;
+  font-size: clamp(2rem, 5.5vw, 2.85rem);
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.025em;
@@ -223,7 +224,7 @@ body {
 }
 
 .home-description {
-  font-size: 1.2rem;
+  font-size: clamp(1rem, 2.8vw, 1.2rem);
   line-height: 1.65;
   color: var(--md-sys-color-on-surface-variant, #cac4d0);
   margin-bottom: 2.25rem;
@@ -234,6 +235,7 @@ body {
   display: flex;
   align-items: center;
   gap: 1.1rem;
+  flex-wrap: wrap;
 }
 
 /* 3D Phone Mockup Container */
@@ -243,13 +245,16 @@ body {
   justify-content: center;
   align-items: center;
   perspective: 1200px;
+  width: 100%;
+  max-width: 100%;
 }
 
 /* Volumetric Ambient Glow behind Phone */
 .home-ambient-glow {
   position: absolute;
-  width: 440px;
-  height: 580px;
+  width: min(440px, 90vw);
+  height: min(580px, 120vw);
+  max-width: 100%;
   border-radius: 50%;
   background: radial-gradient(circle, var(--md-sys-color-primary, #E55B2B) 0%, rgba(229, 91, 43, 0.15) 45%, transparent 75%);
   filter: blur(65px);
@@ -537,7 +542,7 @@ body {
 /* Hero Section in Docs */
 .hero-banner {
   border-radius: 28px;
-  padding: 2.5rem 2.25rem;
+  padding: clamp(1.35rem, 4vw, 2.5rem) clamp(1rem, 3.5vw, 2.25rem);
   margin-bottom: 3rem;
   background: radial-gradient(circle at top right, rgba(229, 91, 43, 0.22) 0%, transparent 70%),
               var(--md-sys-color-surface-container, rgba(35, 34, 38, 0.7));
@@ -545,6 +550,7 @@ body {
   box-shadow: 0 16px 40px -12px rgba(0, 0, 0, 0.3);
   position: relative;
   overflow: hidden;
+  max-width: 100%;
 }
 
 .hero-tagline {
@@ -563,7 +569,7 @@ body {
 }
 
 .hero-title {
-  font-size: 2.5rem;
+  font-size: clamp(1.75rem, 5vw, 2.5rem);
   font-weight: 800;
   line-height: 1.15;
   letter-spacing: -0.03em;
@@ -571,7 +577,7 @@ body {
 }
 
 .hero-description {
-  font-size: 1.15rem;
+  font-size: clamp(0.95rem, 2.5vw, 1.15rem);
   line-height: 1.6;
   color: var(--md-sys-color-on-surface-variant, #cac4d0);
   max-width: 680px;
@@ -588,7 +594,7 @@ body {
 /* Feature Grid */
 .feature-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
   gap: 1.5rem;
   margin: 2rem 0;
 }
@@ -660,7 +666,7 @@ body {
 /* Downloads Section */
 .downloads-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
   gap: 1.5rem;
   margin: 1.75rem 0;
 }
@@ -687,7 +693,7 @@ section.doc-section {
 }
 
 section.doc-section h2 {
-  font-size: 1.95rem;
+  font-size: clamp(1.45rem, 4vw, 1.95rem);
   font-weight: 800;
   letter-spacing: -0.02em;
   margin-bottom: 1rem;
@@ -697,27 +703,124 @@ section.doc-section h2 {
 }
 
 section.doc-section h3 {
-  font-size: 1.35rem;
+  font-size: clamp(1.15rem, 3vw, 1.35rem);
   font-weight: 700;
   margin: 1.75rem 0 0.75rem 0;
 }
 
 section.doc-section p {
-  font-size: 1rem;
+  font-size: clamp(0.92rem, 2vw, 1rem);
   line-height: 1.7;
   color: var(--md-sys-color-on-surface-variant, #cac4d0);
   margin-bottom: 1.25rem;
 }
 
 .faq-question {
-  font-size: 0.98rem;
+  font-size: clamp(0.88rem, 2.5vw, 0.98rem);
   font-weight: 700;
   color: var(--md-sys-color-on-surface, #ffffff);
   line-height: 1.4;
   display: block;
 }
 
-/* Responsive adjustments */
+/* ========================================================
+   MOBILE QUICK-JUMP NAVIGATION BAR (Sticky for Docs on < 900px)
+   ======================================================== */
+.mobile-doc-nav {
+  display: none;
+  position: sticky;
+  top: 55px;
+  z-index: 90;
+  background-color: var(--md-sys-color-surface-container, rgba(28, 27, 31, 0.94));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border-bottom: 1px solid var(--md-sys-color-outline-variant, rgba(255, 255, 255, 0.08));
+  padding: 0.45rem 0.75rem;
+}
+
+.mobile-nav-scroll-container {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  scroll-behavior: smooth;
+  padding: 0.15rem 0.25rem;
+}
+
+.mobile-nav-scroll-container::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-nav-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  white-space: nowrap;
+  padding: 0.38rem 0.75rem;
+  border-radius: 9999px;
+  background: var(--md-sys-color-surface-container-high, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--md-sys-color-outline-variant, rgba(255, 255, 255, 0.1));
+  color: var(--md-sys-color-on-surface-variant, #cac4d0);
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.mobile-nav-chip .material-symbols-outlined {
+  font-size: 15px;
+}
+
+.mobile-nav-chip:hover {
+  background: var(--md-sys-color-surface-container-highest, rgba(255, 255, 255, 0.12));
+  color: var(--md-sys-color-on-surface, #ffffff);
+}
+
+.mobile-nav-chip.active {
+  background: var(--md-sys-color-primary, #E55B2B);
+  color: var(--md-sys-color-on-primary, #ffffff);
+  border-color: var(--md-sys-color-primary, #E55B2B);
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(229, 91, 43, 0.35);
+}
+
+/* ========================================================
+   RESPONSIVE DESIGN BREAKPOINTS (Phones, Tablets & Desktops)
+   ======================================================== */
+
+/* Ultra-wide & 4K Displays (>= 1600px) */
+@media (min-width: 1600px) {
+  #home-view {
+    max-width: 1440px;
+    padding-top: 4.5rem;
+  }
+  .home-hero-container {
+    min-height: 600px;
+    gap: 4.5rem;
+  }
+  .phone-device {
+    width: 290px;
+    height: 600px;
+  }
+  .home-ambient-glow {
+    width: 500px;
+    height: 640px;
+  }
+  .home-cards-row {
+    gap: 2rem;
+  }
+  .home-feature-card {
+    padding: 2.25rem 2rem;
+  }
+  .doc-layout {
+    max-width: 1680px;
+  }
+}
+
+/* Medium Desktops & Laptops (<= 1200px) */
 @media (max-width: 1200px) {
   .doc-layout {
     grid-template-columns: 260px 1fr;
@@ -730,25 +833,13 @@ section.doc-section p {
   }
 }
 
+/* Tablets & Foldable Screens (<= 900px) */
 @media (max-width: 900px) {
-  .home-hero-container {
-    grid-template-columns: 1fr;
-    text-align: center;
-  }
-  .home-hero-content {
-    align-items: center;
-  }
-  .home-actions {
-    justify-content: center;
-  }
-  .home-cards-row {
-    grid-template-columns: 1fr;
-  }
-  .home-headline {
-    font-size: 2.2rem;
+  .mobile-doc-nav {
+    display: block;
   }
   .doc-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: 100%;
   }
   .sidebar-nav {
     display: none;
@@ -758,5 +849,144 @@ section.doc-section p {
   }
   .search-container {
     display: none;
+  }
+  section.doc-section {
+    scroll-margin-top: 120px;
+  }
+  .home-hero-container {
+    grid-template-columns: 1fr;
+    text-align: center;
+    gap: 2.5rem;
+    min-height: auto;
+    margin-bottom: 3rem;
+  }
+  .home-hero-content {
+    align-items: center;
+  }
+  .home-actions {
+    justify-content: center;
+  }
+  .home-cards-row {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  }
+}
+
+/* Standard Mobile Devices (<= 768px) */
+@media (max-width: 768px) {
+  #top-download-btn {
+    display: none;
+  }
+  .phone-device {
+    width: min(260px, 75vw);
+    height: min(520px, 145vw);
+    aspect-ratio: 9 / 18.5;
+    border-width: 7px;
+    border-radius: 36px;
+    transform: none !important;
+    box-shadow: 
+      0 20px 45px -10px rgba(0, 0, 0, 0.8),
+      0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+  .home-mockup-wrapper {
+    perspective: none;
+  }
+  .home-cards-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Compact Mobile Phones (<= 520px) — iPhone, Pixel, Galaxy */
+@media (max-width: 520px) {
+  .top-navbar {
+    padding: 0.5rem 0.75rem;
+    gap: 0.4rem;
+  }
+  .brand-section .version-tag {
+    display: none;
+  }
+  #nav-github-btn .nav-btn-text {
+    display: none;
+  }
+  #palette-select {
+    max-width: 84px;
+    font-size: 0.76rem;
+    padding: 0.3rem 0.45rem;
+  }
+  .brand-title {
+    font-size: 1.2rem;
+  }
+  .brand-logo {
+    width: 30px;
+    height: 30px;
+  }
+  .nav-tab-links {
+    gap: 0.2rem;
+    margin-left: 0.15rem;
+  }
+  .nav-tab-btn {
+    padding: 0.35rem 0.55rem;
+    font-size: 0.8rem;
+  }
+  .home-actions {
+    flex-direction: column;
+    width: 100%;
+    max-width: 320px;
+    margin: 0 auto;
+    gap: 0.65rem;
+  }
+  .home-actions m3e-button {
+    width: 100%;
+  }
+  .hero-buttons {
+    flex-direction: column;
+    width: 100%;
+    gap: 0.65rem;
+  }
+  .hero-buttons m3e-button {
+    width: 100%;
+  }
+  .main-content {
+    padding: 1rem 0.75rem 3.5rem 0.75rem;
+  }
+  .code-content {
+    padding: 0.75rem 0.85rem;
+    font-size: 0.78rem;
+  }
+  .hash-badge {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+  }
+  .hash-badge .copy-btn {
+    width: 100%;
+    justify-content: center;
+    background: rgba(255, 255, 255, 0.08);
+    padding: 0.35rem;
+  }
+  .home-feature-card {
+    padding: 1.35rem 1.25rem;
+  }
+}
+
+/* Smallest Screens (<= 380px) — Galaxy Z Flip Cover, iPhone SE, Split-Screen */
+@media (max-width: 380px) {
+  .top-navbar {
+    padding: 0.45rem 0.5rem;
+  }
+  .brand-title {
+    font-size: 1.1rem;
+  }
+  .brand-logo {
+    width: 26px;
+    height: 26px;
+  }
+  #palette-select {
+    max-width: 70px;
+    font-size: 0.72rem;
+    padding: 0.25rem 0.35rem;
+  }
+  .nav-tab-btn {
+    padding: 0.3rem 0.45rem;
+    font-size: 0.76rem;
   }
 }
