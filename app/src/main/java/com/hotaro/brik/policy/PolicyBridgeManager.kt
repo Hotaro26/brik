@@ -267,6 +267,10 @@ object PolicyBridgeManager {
                         } catch (e: Throwable) {
                             e.printStackTrace()
                         }
+                        // Cycle unhide -> hide to force PackageManagerService to trigger PACKAGE_REMOVED broadcast
+                        try {
+                            dpm.setApplicationHidden(dar, packageName, false)
+                        } catch (_: Throwable) {}
                         val hideSuccess = dpm.setApplicationHidden(dar, packageName, true)
                         android.util.Log.d("BrikPolicy", "setApplicationHidden (DO): pkg=$packageName hidden=true success=$hideSuccess")
                         hideSuccess
@@ -290,6 +294,10 @@ object PolicyBridgeManager {
                         } catch (e: Throwable) {
                             e.printStackTrace()
                         }
+                        // Cycle unhide -> hide to force PackageManagerService to trigger PACKAGE_REMOVED broadcast
+                        try {
+                            dpm.setApplicationHidden(dar, packageName, false)
+                        } catch (_: Throwable) {}
                         val hideSuccess = dpm.setApplicationHidden(dar, packageName, true)
                         android.util.Log.d("BrikPolicy", "setApplicationHidden (Dhizuku): pkg=$packageName hidden=true success=$hideSuccess")
                         hideSuccess
@@ -309,6 +317,7 @@ object PolicyBridgeManager {
                     val suspAction = if (hidden) "suspend" else "unsuspend"
                     if (hidden) {
                         executeShellCommand("pm $suspAction $packageName")
+                        executeShellCommand("pm unhide $packageName")
                         executeShellCommand("pm $action $packageName")
                     } else {
                         executeShellCommand("pm $action $packageName")
@@ -321,6 +330,7 @@ object PolicyBridgeManager {
                     val suspAction = if (hidden) "suspend" else "unsuspend"
                     if (hidden) {
                         Shell.cmd("pm $suspAction $packageName").exec()
+                        Shell.cmd("pm unhide $packageName").exec()
                         Shell.cmd("pm $action $packageName").exec().isSuccess
                     } else {
                         Shell.cmd("pm $action $packageName").exec()
