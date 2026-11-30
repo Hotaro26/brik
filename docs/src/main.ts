@@ -30,7 +30,175 @@ document.addEventListener('DOMContentLoaded', () => {
   const paletteSelect = document.getElementById('palette-select') as HTMLSelectElement | null;
   const searchInput = document.getElementById('doc-search') as HTMLInputElement | null;
 
-  // Theme Modes: 'dark', 'light', 'amoled'
+  // View containers and tabs
+  const homeView = document.getElementById('home-view');
+  const docsView = document.getElementById('docs-view');
+  const tabHomeBtn = document.getElementById('tab-home-btn');
+  const tabDocsBtn = document.getElementById('tab-docs-btn');
+  const navBrandBtn = document.getElementById('nav-brand-btn');
+  const homeGetStartedBtn = document.getElementById('home-get-started-btn');
+  const homeDownloadBtn = document.getElementById('home-download-btn');
+  const topDownloadBtn = document.getElementById('top-download-btn');
+
+  // ========================================================
+  // VIEW SWITCHER (HOME vs DOCS)
+  // ========================================================
+  function showView(view: 'home' | 'docs', targetSectionId?: string) {
+    if (view === 'docs') {
+      homeView?.classList.add('hidden');
+      docsView?.classList.add('active');
+      tabHomeBtn?.classList.remove('active');
+      tabDocsBtn?.classList.add('active');
+
+      if (targetSectionId) {
+        setTimeout(() => {
+          const el = document.getElementById(targetSectionId);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth' });
+          }
+        }, 80);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    } else {
+      homeView?.classList.remove('hidden');
+      docsView?.classList.remove('active');
+      tabHomeBtn?.classList.add('active');
+      tabDocsBtn?.classList.remove('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }
+
+  tabHomeBtn?.addEventListener('click', () => {
+    history.pushState(null, '', '#home');
+    showView('home');
+  });
+
+  navBrandBtn?.addEventListener('click', () => {
+    history.pushState(null, '', '#home');
+    showView('home');
+  });
+
+  tabDocsBtn?.addEventListener('click', () => {
+    history.pushState(null, '', '#docs');
+    showView('docs');
+  });
+
+  homeGetStartedBtn?.addEventListener('click', () => {
+    history.pushState(null, '', '#docs');
+    showView('docs', 'overview');
+  });
+
+  homeDownloadBtn?.addEventListener('click', () => {
+    history.pushState(null, '', '#downloads');
+    showView('docs', 'downloads');
+  });
+
+  topDownloadBtn?.addEventListener('click', () => {
+    history.pushState(null, '', '#downloads');
+    showView('docs', 'downloads');
+  });
+
+  // Feature card links on homepage
+  document.querySelectorAll<HTMLAnchorElement>('.home-card-link').forEach(link => {
+    link.addEventListener('click', (e) => {
+      e.preventDefault();
+      const href = link.getAttribute('href');
+      if (href && href.startsWith('#')) {
+        const targetId = href.substring(1);
+        history.pushState(null, '', href);
+        showView('docs', targetId);
+      }
+    });
+  });
+
+  // Handle URL hash changes
+  function handleHashRoute() {
+    const hash = window.location.hash.toLowerCase();
+    if (!hash || hash === '#home' || hash === '#/') {
+      showView('home');
+    } else {
+      const sectionId = hash.replace(/^#\/?/, '').replace(/^docs\/?/, '');
+      showView('docs', sectionId || undefined);
+    }
+  }
+
+  window.addEventListener('hashchange', handleHashRoute);
+  handleHashRoute();
+
+  // ========================================================
+  // 3D PHONE MOCKUP AUTO-CHANGING SCREENSHOTS
+  // ========================================================
+  const slides = document.querySelectorAll<HTMLImageElement>('.screenshot-slide');
+  const dotsContainer = document.getElementById('carousel-dots');
+  let currentSlide = 0;
+  let slideInterval: number | undefined;
+
+  // Build carousel indicator dots
+  if (dotsContainer && slides.length > 0) {
+    dotsContainer.innerHTML = '';
+    slides.forEach((_, idx) => {
+      const dot = document.createElement('div');
+      dot.className = `screenshot-dot ${idx === 0 ? 'active' : ''}`;
+      dot.title = `Screenshot ${idx + 1}`;
+      dot.addEventListener('click', () => {
+        goToSlide(idx);
+        restartSlideTimer();
+      });
+      dotsContainer.appendChild(dot);
+    });
+  }
+
+  function goToSlide(index: number) {
+    if (slides.length === 0) return;
+    slides[currentSlide].classList.remove('active');
+    currentSlide = (index + slides.length) % slides.length;
+    slides[currentSlide].classList.add('active');
+
+    const dots = dotsContainer?.querySelectorAll('.screenshot-dot');
+    dots?.forEach((d, i) => {
+      if (i === currentSlide) d.classList.add('active');
+      else d.classList.remove('active');
+    });
+  }
+
+  function nextSlide() {
+    goToSlide(currentSlide + 1);
+  }
+
+  function startSlideTimer() {
+    slideInterval = window.setInterval(nextSlide, 3400);
+  }
+
+  function restartSlideTimer() {
+    if (slideInterval) clearInterval(slideInterval);
+    startSlideTimer();
+  }
+
+  startSlideTimer();
+
+  // Tactile 3D Tilt Hover interaction on phone mockup
+  const mockupWrapper = document.querySelector<HTMLElement>('.home-mockup-wrapper');
+  const phoneDevice = document.getElementById('phone-mockup');
+
+  mockupWrapper?.addEventListener('mousemove', (e) => {
+    if (!phoneDevice) return;
+    const rect = mockupWrapper.getBoundingClientRect();
+    const x = e.clientX - rect.left - rect.width / 2;
+    const y = e.clientY - rect.top - rect.height / 2;
+    const rotateY = (x / (rect.width / 2)) * 14 - 10;
+    const rotateX = -(y / (rect.height / 2)) * 10 + 4;
+    phoneDevice.style.transform = `rotateY(${rotateY}deg) rotateX(${rotateX}deg) scale(1.02)`;
+  });
+
+  mockupWrapper?.addEventListener('mouseleave', () => {
+    if (!phoneDevice) return;
+    phoneDevice.style.transform = '';
+  });
+
+  // ========================================================
+  // THEME MODES & MONET PALETTE COLOR PICKER
+  // ========================================================
   let currentMode: 'dark' | 'light' | 'amoled' = 'dark';
 
   function applyThemeMode(mode: 'dark' | 'light' | 'amoled') {
@@ -53,20 +221,17 @@ document.addEventListener('DOMContentLoaded', () => {
     localStorage.setItem('brik-docs-theme-mode', mode);
   }
 
-  // Restore saved theme mode
   const savedMode = localStorage.getItem('brik-docs-theme-mode') as 'dark' | 'light' | 'amoled' | null;
   if (savedMode) {
     applyThemeMode(savedMode);
   }
 
-  // Toggle theme button
   themeToggleBtn?.addEventListener('click', () => {
     if (currentMode === 'dark') applyThemeMode('amoled');
     else if (currentMode === 'amoled') applyThemeMode('light');
     else applyThemeMode('dark');
   });
 
-  // Palette color switcher supporting Monochrome, Pink, Cherry Red, etc.
   function applyPaletteColor(colorVal: string) {
     if (!themeEl) return;
     if (colorVal === 'monochrome') {
@@ -89,7 +254,9 @@ document.addEventListener('DOMContentLoaded', () => {
     if (paletteSelect) paletteSelect.value = savedColor;
   }
 
-  // Bind copy to clipboard buttons
+  // ========================================================
+  // CLIPBOARD COPY BUTTONS
+  // ========================================================
   function bindCopyButtons() {
     document.querySelectorAll<HTMLButtonElement>('.copy-btn').forEach(btn => {
       btn.onclick = async () => {
@@ -111,7 +278,9 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   bindCopyButtons();
 
-  // Dynamic GitHub Release Auto-Fetching
+  // ========================================================
+  // DYNAMIC GITHUB RELEASES AUTO-FETCHING
+  // ========================================================
   async function fetchLatestGitHubRelease() {
     try {
       const res = await fetch('https://api.github.com/repos/Hotaro26/brik/releases/latest');
@@ -125,7 +294,6 @@ document.addEventListener('DOMContentLoaded', () => {
         day: 'numeric'
       });
 
-      // Update header & badges
       const headerVer = document.getElementById('header-version');
       if (headerVer) headerVer.textContent = tagName;
 
@@ -138,11 +306,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const dlDate = document.getElementById('download-release-date');
       if (dlDate) dlDate.textContent = `Released ${formattedDate}`;
 
-      // Extract verification hashes from release notes body if available
       const fossHashMatch = release.body.match(/FOSS APK[^\n]*\n\s*([a-f0-9]{64})/i);
       const fullHashMatch = release.body.match(/Full APK[^\n]*\n\s*([a-f0-9]{64})/i);
 
-      // Find Assets
       const fullAsset = release.assets.find(a => a.name.includes('full') && a.name.endsWith('.apk')) ||
                         release.assets.find(a => a.name.endsWith('.apk'));
       const fossAsset = release.assets.find(a => a.name.includes('foss') && a.name.endsWith('.apk'));
@@ -189,7 +355,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   fetchLatestGitHubRelease();
 
-  // Simple in-page search
+  // In-page search (switches to docs view if searching)
   searchInput?.addEventListener('input', () => {
     const query = searchInput.value.toLowerCase().trim();
     if (!query) {
@@ -198,6 +364,8 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       return;
     }
+
+    showView('docs');
 
     document.querySelectorAll('section.doc-section').forEach(el => {
       const sec = el as HTMLElement;
