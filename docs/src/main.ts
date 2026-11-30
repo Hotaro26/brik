@@ -1,7 +1,9 @@
+import './styles.css';
 import '@m3e/web/theme';
 import '@m3e/web/app-bar';
 import '@m3e/web/card';
 import '@m3e/web/button';
+import '@m3e/web/icon-button';
 import '@m3e/web/badge';
 import '@m3e/web/callout';
 import '@m3e/web/chips';
@@ -28,17 +30,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const themeToggleBtn = document.getElementById('theme-toggle-btn');
   const themeIcon = document.getElementById('theme-icon');
   const paletteSelect = document.getElementById('palette-select') as HTMLSelectElement | null;
+  
+  // Search elements
+  const searchWrapper = document.getElementById('search-wrapper');
   const searchInput = document.getElementById('doc-search') as HTMLInputElement | null;
+  const searchToggleBtn = document.getElementById('search-toggle-btn');
+  const searchToggleIcon = document.getElementById('search-toggle-icon');
 
-  // View containers and tabs
+  // View containers and navigation
   const homeView = document.getElementById('home-view');
   const docsView = document.getElementById('docs-view');
-  const tabHomeBtn = document.getElementById('tab-home-btn');
-  const tabDocsBtn = document.getElementById('tab-docs-btn');
   const navBrandBtn = document.getElementById('nav-brand-btn');
+  const sidebarHomeLink = document.getElementById('sidebar-home-link');
+  const mobileHomeChip = document.getElementById('mobile-home-chip');
   const homeGetStartedBtn = document.getElementById('home-get-started-btn');
   const homeDownloadBtn = document.getElementById('home-download-btn');
-  const topDownloadBtn = document.getElementById('top-download-btn');
 
   // ========================================================
   // VIEW SWITCHER (HOME vs DOCS)
@@ -47,8 +53,6 @@ document.addEventListener('DOMContentLoaded', () => {
     if (view === 'docs') {
       homeView?.classList.add('hidden');
       docsView?.classList.add('active');
-      tabHomeBtn?.classList.remove('active');
-      tabDocsBtn?.classList.add('active');
 
       if (targetSectionId) {
         setTimeout(() => {
@@ -63,25 +67,25 @@ document.addEventListener('DOMContentLoaded', () => {
     } else {
       homeView?.classList.remove('hidden');
       docsView?.classList.remove('active');
-      tabHomeBtn?.classList.add('active');
-      tabDocsBtn?.classList.remove('active');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }
-
-  tabHomeBtn?.addEventListener('click', () => {
-    history.pushState(null, '', '#home');
-    showView('home');
-  });
 
   navBrandBtn?.addEventListener('click', () => {
     history.pushState(null, '', '#home');
     showView('home');
   });
 
-  tabDocsBtn?.addEventListener('click', () => {
-    history.pushState(null, '', '#docs');
-    showView('docs');
+  sidebarHomeLink?.addEventListener('click', (e) => {
+    e.preventDefault();
+    history.pushState(null, '', '#home');
+    showView('home');
+  });
+
+  mobileHomeChip?.addEventListener('click', (e) => {
+    e.preventDefault();
+    history.pushState(null, '', '#home');
+    showView('home');
   });
 
   homeGetStartedBtn?.addEventListener('click', () => {
@@ -90,11 +94,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   homeDownloadBtn?.addEventListener('click', () => {
-    history.pushState(null, '', '#downloads');
-    showView('docs', 'downloads');
-  });
-
-  topDownloadBtn?.addEventListener('click', () => {
     history.pushState(null, '', '#downloads');
     showView('docs', 'downloads');
   });
@@ -376,6 +375,49 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   fetchLatestGitHubRelease();
+
+  // ========================================================
+  // COLLAPSIBLE SEARCH BAR TOGGLE & BEHAVIOR
+  // ========================================================
+  searchToggleBtn?.addEventListener('click', () => {
+    if (!searchWrapper) return;
+    const isExpanded = searchWrapper.classList.contains('expanded');
+
+    if (isExpanded) {
+      if (searchInput && searchInput.value) {
+        searchInput.value = '';
+        searchInput.dispatchEvent(new Event('input'));
+      }
+      searchWrapper.classList.remove('expanded');
+      if (searchToggleIcon) searchToggleIcon.textContent = 'search';
+    } else {
+      searchWrapper.classList.add('expanded');
+      if (searchToggleIcon) searchToggleIcon.textContent = 'close';
+      setTimeout(() => searchInput?.focus(), 50);
+    }
+  });
+
+  searchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      searchWrapper?.classList.remove('expanded');
+      if (searchToggleIcon) searchToggleIcon.textContent = 'search';
+      if (searchInput.value) {
+        searchInput.value = '';
+        searchInput.dispatchEvent(new Event('input'));
+      }
+    }
+  });
+
+  document.addEventListener('click', (e) => {
+    if (searchWrapper && searchWrapper.classList.contains('expanded')) {
+      if (!searchWrapper.contains(e.target as Node)) {
+        if (!searchInput?.value.trim()) {
+          searchWrapper.classList.remove('expanded');
+          if (searchToggleIcon) searchToggleIcon.textContent = 'search';
+        }
+      }
+    }
+  });
 
   // In-page search (switches to docs view if searching)
   searchInput?.addEventListener('input', () => {

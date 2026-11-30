@@ -12,25 +12,29 @@
   <m3e-theme id="app-theme" color="#E55B2B" scheme="dark" motion="expressive" density="0">
     <!-- Top Navigation Bar -->
     <header class="top-navbar">
-      <div class="brand-section" id="nav-brand-btn" role="button" tabindex="0">
-        <img src="./brik_icon.svg" alt="Brik Logo" class="brand-logo" />
+      <div class="brand-section" id="nav-brand-btn" role="button" tabindex="0" title="Brik — Return to Home">
+        <img src="./brik_icon.svg" alt="Brik Logo" class="brand-logo" width="36" height="36" style="width: 36px; height: 36px; object-fit: contain; flex-shrink: 0;" />
         <span class="brand-title">Brik</span>
         <span class="version-tag dynamic-latest-version" id="header-version">v2.2.6</span>
       </div>
 
-      <nav class="nav-tab-links">
-        <button class="nav-tab-btn active" id="tab-home-btn">Home</button>
-        <button class="nav-tab-btn" id="tab-docs-btn">Docs</button>
-      </nav>
-
-      <div class="search-container">
-        <span class="material-symbols-outlined search-icon">search</span>
-        <input type="text" id="doc-search" class="search-input" placeholder="Search guides, ADB, features..." />
-      </div>
-
       <div class="top-actions">
+        <!-- Collapsible Search Bar -->
+        <div class="search-wrapper" id="search-wrapper">
+          <input
+            type="text"
+            id="doc-search"
+            class="collapsible-search-input"
+            placeholder="Search guides, ADB, features..."
+            aria-label="Search documentation"
+          />
+          <m3e-icon-button id="search-toggle-btn" aria-label="Search documentation" title="Search documentation">
+            <span class="material-symbols-outlined" id="search-toggle-icon">search</span>
+          </m3e-icon-button>
+        </div>
+
         <!-- Palette Switcher -->
-        <select id="palette-select" class="search-input" style="width: auto; padding-left: 0.85rem; cursor: pointer;">
+        <select id="palette-select" class="palette-dropdown" aria-label="Select Color Theme" title="Theme Palette">
           <option value="#E55B2B" selected>Brik Flame</option>
           <option value="#A10028">Cherry Red</option>
           <option value="#E91E63">Sweet Pink</option>
@@ -45,15 +49,10 @@
           <span class="material-symbols-outlined" id="theme-icon">dark_mode</span>
         </m3e-icon-button>
 
-        <m3e-button variant="outlined" id="nav-github-btn" href="https://github.com/Hotaro26/brik" target="_blank" rel="noopener">
-          <span class="material-symbols-outlined" slot="icon">code</span>
-          <span class="nav-btn-text">GitHub</span>
-        </m3e-button>
-
-        <m3e-button variant="filled" id="top-download-btn">
-          <span class="material-symbols-outlined" slot="icon">download</span>
-          <span id="top-download-label">Download <span class="dynamic-latest-version">v2.2.6</span></span>
-        </m3e-button>
+        <!-- GitHub Icon-Only Button -->
+        <m3e-icon-button id="nav-github-btn" href="https://github.com/Hotaro26/brik" target="_blank" rel="noopener" aria-label="GitHub Repository" title="GitHub Repository">
+          <span class="material-symbols-outlined">code</span>
+        </m3e-icon-button>
       </div>
     </header>
 
@@ -150,6 +149,10 @@
       <!-- Mobile Quick Jump Bar (Visible on mobile/tablet < 900px) -->
       <nav class="mobile-doc-nav" id="mobile-doc-nav" aria-label="Documentation Sections">
         <div class="mobile-nav-scroll-container">
+          <a href="#home" class="mobile-nav-chip" id="mobile-home-chip" style="color: var(--md-sys-color-primary, #E55B2B); font-weight: 700;">
+            <span class="material-symbols-outlined">home</span>
+            Home
+          </a>
           <a href="#overview" class="mobile-nav-chip active">
             <span class="material-symbols-outlined">explore</span>
             Overview
@@ -212,6 +215,10 @@
       <div class="doc-layout">
         <!-- Left Sidebar Navigation -->
         <aside class="sidebar-nav">
+          <a href="#home" class="sidebar-link" id="sidebar-home-link" style="color: var(--md-sys-color-primary, #E55B2B); font-weight: 700; margin-bottom: 0.65rem;">
+            <span class="material-symbols-outlined">home</span>
+            Back to Home
+          </a>
           <div class="sidebar-group-title">Getting Started</div>
           <a href="#overview" class="sidebar-link active">
             <span class="material-symbols-outlined">explore</span>
