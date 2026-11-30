@@ -2113,9 +2113,24 @@ fun CreateBagWizardSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var currentStep by remember { mutableIntStateOf(0) }
     var bagName by remember { mutableStateOf("") }
+    var hasUserManuallyEditedName by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedPackages by remember { mutableStateOf<Set<String>>(emptySet()) }
     var showSystemApps by remember { mutableStateOf(false) }
+
+    fun onSelectionChanged(newSelection: Set<String>) {
+        selectedPackages = newSelection
+        if (!hasUserManuallyEditedName || bagName.isBlank()) {
+            if (newSelection.size == 1) {
+                val singleApp = installedApps.find { it.packageName == newSelection.first() }
+                if (singleApp != null) {
+                    bagName = singleApp.label
+                }
+            } else if (newSelection.isEmpty()) {
+                bagName = ""
+            }
+        }
+    }
 
     val filteredApps = remember(installedApps, searchQuery, showSystemApps) {
         val baseList = if (showSystemApps) installedApps else installedApps.filter { !it.isSystemApp }
@@ -2233,7 +2248,7 @@ fun CreateBagWizardSheet(
                     }
 
                     if (selectedPackages.isNotEmpty()) {
-                        TextButton(onClick = { selectedPackages = emptySet() }) {
+                        TextButton(onClick = { onSelectionChanged(emptySet()) }) {
                             Text("Clear", color = colorScheme.error, style = typography.labelMedium)
                         }
                     }
@@ -2252,7 +2267,8 @@ fun CreateBagWizardSheet(
                         val isChecked = selectedPackages.contains(app.packageName)
                         Surface(
                             onClick = {
-                                selectedPackages = if (isChecked) selectedPackages - app.packageName else selectedPackages + app.packageName
+                                val newSelection = if (isChecked) selectedPackages - app.packageName else selectedPackages + app.packageName
+                                onSelectionChanged(newSelection)
                             },
                             shape = RoundedCornerShape(14.dp),
                             color = if (isChecked) colorScheme.primaryContainer.copy(alpha = 0.45f) else colorScheme.surfaceContainerLow,
@@ -2311,7 +2327,8 @@ fun CreateBagWizardSheet(
                                 Checkbox(
                                     checked = isChecked,
                                     onCheckedChange = {
-                                        selectedPackages = if (isChecked) selectedPackages - app.packageName else selectedPackages + app.packageName
+                                        val newSelection = if (isChecked) selectedPackages - app.packageName else selectedPackages + app.packageName
+                                        onSelectionChanged(newSelection)
                                     }
                                 )
                             }
@@ -2322,7 +2339,15 @@ fun CreateBagWizardSheet(
                 Spacer(Modifier.height(14.dp))
 
                 Button(
-                    onClick = { currentStep = 1 },
+                    onClick = {
+                        if (selectedPackages.size == 1 && (!hasUserManuallyEditedName || bagName.isBlank())) {
+                            val singleApp = installedApps.find { it.packageName == selectedPackages.first() }
+                            if (singleApp != null) {
+                                bagName = singleApp.label
+                            }
+                        }
+                        currentStep = 1
+                    },
                     enabled = selectedPackages.isNotEmpty(),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
@@ -2381,7 +2406,10 @@ fun CreateBagWizardSheet(
 
                 OutlinedTextField(
                     value = bagName,
-                    onValueChange = { bagName = it },
+                    onValueChange = {
+                        bagName = it
+                        hasUserManuallyEditedName = true
+                    },
                     label = { Text("Bag Name") },
                     placeholder = { Text("e.g. Socials, Study, Games") },
                     singleLine = true,
@@ -2405,7 +2433,10 @@ fun CreateBagWizardSheet(
                 ) {
                     items(suggestions) { suggestion ->
                         Surface(
-                            onClick = { bagName = suggestion },
+                            onClick = {
+                                bagName = suggestion
+                                hasUserManuallyEditedName = true
+                            },
                             shape = RoundedCornerShape(10.dp),
                             color = if (bagName == suggestion) colorScheme.primaryContainer else colorScheme.surfaceContainerHighest
                         ) {

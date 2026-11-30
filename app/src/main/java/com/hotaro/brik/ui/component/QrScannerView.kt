@@ -221,130 +221,136 @@ fun QrScannerView(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Central scanning viewfinder box overlay
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(175.dp)
-                        .border(
-                            width = 2.dp,
-                            color = colorScheme.primary.copy(alpha = 0.85f),
-                            shape = RoundedCornerShape(18.dp)
-                        )
-                )
-            }
-
-            // Top Bar: Torch Toggle and Engine Badge
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Engine pill
-                Surface(
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.6f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Surface(
-                            shape = CircleShape,
-                            color = if (engine == com.hotaro.brik.util.QrEngine.GOOGLE_ML_KIT) Color(0xFF4CAF50) else Color(0xFF2196F3),
-                            modifier = Modifier.size(6.dp)
-                        ) {}
-                        Text(
-                            text = if (engine == com.hotaro.brik.util.QrEngine.GOOGLE_ML_KIT) "ML Kit" else "ZXing",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                }
-
-                // Flashlight / Torch toggle button
-                Surface(
-                    shape = CircleShape,
-                    color = if (isTorchOn) colorScheme.primary else Color.Black.copy(alpha = 0.6f),
-                    modifier = Modifier.size(38.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clickable {
-                                isTorchOn = !isTorchOn
-                                cameraInstance?.cameraControl?.enableTorch(isTorchOn)
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_flashlight),
-                            contentDescription = "Toggle Torch",
-                            tint = if (isTorchOn) colorScheme.onPrimary else Color.White,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                }
-            }
-
-            // Bottom Bar: Zoom Controls & Scan Hint
+            // Non-overlapping sequential overlay: Top Bar, Viewfinder, and Bottom Bar
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 14.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Quick Zoom Selection Chips
+                // Top Bar: Torch Toggle and Engine Badge
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    listOf(1f, 2f, 3f).forEach { zoomLevel ->
-                        val isSelected = kotlin.math.abs(currentZoomRatio - zoomLevel) < 0.25f
-                        Surface(
-                            onClick = {
-                                currentZoomRatio = zoomLevel
-                                cameraInstance?.cameraControl?.setZoomRatio(zoomLevel)
-                            },
-                            shape = CircleShape,
-                            color = if (isSelected) colorScheme.primary else Color.Black.copy(alpha = 0.6f),
-                            modifier = Modifier.size(30.dp)
+                    // Engine pill
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.6f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = "${zoomLevel.toInt()}x",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isSelected) colorScheme.onPrimary else Color.White
-                                )
-                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = if (engine == com.hotaro.brik.util.QrEngine.GOOGLE_ML_KIT) Color(0xFF4CAF50) else Color(0xFF2196F3),
+                                modifier = Modifier.size(6.dp)
+                            ) {}
+                            Text(
+                                text = if (engine == com.hotaro.brik.util.QrEngine.GOOGLE_ML_KIT) "ML Kit" else "ZXing",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
+
+                    // Flashlight / Torch toggle button
+                    Surface(
+                        shape = CircleShape,
+                        color = if (isTorchOn) colorScheme.primary else Color.Black.copy(alpha = 0.6f),
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable {
+                                    isTorchOn = !isTorchOn
+                                    cameraInstance?.cameraControl?.enableTorch(isTorchOn)
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_flashlight),
+                                contentDescription = "Toggle Torch",
+                                tint = if (isTorchOn) colorScheme.onPrimary else Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 }
 
-                // Friendly format indicator badge
-                Surface(
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.65f)
+                Spacer(Modifier.weight(1f))
+
+                // Central scanning viewfinder box overlay
+                Box(
+                    modifier = Modifier
+                        .size(140.dp)
+                        .border(
+                            width = 2.dp,
+                            color = Color.White.copy(alpha = 0.9f),
+                            shape = RoundedCornerShape(18.dp)
+                        )
+                )
+
+                Spacer(Modifier.weight(1f))
+
+                // Bottom Bar: Zoom Controls & Scan Hint
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Text(
-                        text = "Scan QR Code or Book ISBN",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = Color.White.copy(alpha = 0.9f),
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-                    )
+                    // Quick Zoom Selection Chips in a capsule pill
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.55f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            listOf(1f, 2f, 3f).forEach { zoomLevel ->
+                                val isSelected = kotlin.math.abs(currentZoomRatio - zoomLevel) < 0.25f
+                                Surface(
+                                    onClick = {
+                                        currentZoomRatio = zoomLevel
+                                        cameraInstance?.cameraControl?.setZoomRatio(zoomLevel)
+                                    },
+                                    shape = CircleShape,
+                                    color = if (isSelected) Color.White else Color.Transparent,
+                                    modifier = Modifier.size(28.dp)
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Text(
+                                            text = "${zoomLevel.toInt()}x",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = if (isSelected) Color.Black else Color.White
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Friendly format indicator badge
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.65f)
+                    ) {
+                        Text(
+                            text = "Scan QR Code or Book ISBN",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = Color.White.copy(alpha = 0.9f),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                        )
+                    }
                 }
             }
         }
