@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Brik — Privileged Android Digital Enforcement & Immutable Focus</title>
+  <meta name="description" content="Official documentation for Brik, the privileged Android digital wellbeing and commitment enforcement application using Device Owner, Shizuku, and Root." />
+  <link rel="icon" type="image/svg+xml" href="./brik_icon.svg" />
+  <link rel="stylesheet" href="./src/styles.css" />
+</head>
+<body>
+  <m3e-theme id="app-theme" color="#E55B2B" scheme="dark" motion="expressive" density="0">
+    <!-- Top Navigation Bar -->
+    <header class="top-navbar">
+      <a href="#overview" class="brand-section">
+        <img src="./brik_icon.svg" alt="Brik Logo" class="brand-logo" />
+        <span class="brand-title">Brik</span>
+        <m3e-badge label="v2.2.6" variant="primary"></m3e-badge>
+      </a>
+
+      <div class="search-container">
+        <span class="material-symbols-outlined search-icon">search</span>
+        <input type="text" id="doc-search" class="search-input" placeholder="Search guides, ADB, features..." />
+      </div>
+
+      <div class="top-actions">
+        <!-- Palette Switcher -->
+        <select id="palette-select" class="search-input" style="width: auto; padding-left: 0.85rem; cursor: pointer;">
+          <option value="#E55B2B" selected>Brik Flame</option>
+          <option value="#6750A4">M3 Purple</option>
+          <option value="#00897B">Teal Zen</option>
+          <option value="#2196F3">Cobalt Blue</option>
+          <option value="#D32F2F">Crimson Lock</option>
+        </select>
+
+        <!-- Theme Mode Switcher -->
+        <m3e-icon-button id="theme-toggle-btn" aria-label="Toggle theme mode" title="Toggle Light / Dark / AMOLED">
+          <span class="material-symbols-outlined" id="theme-icon">dark_mode</span>
+        </m3e-icon-button>
+
+        <m3e-button variant="outlined" href="https://github.com/Hotaro26/brik" target="_blank" rel="noopener">
+          <span class="material-symbols-outlined" slot="icon">code</span>
+          GitHub
+        </m3e-button>
+
+        <m3e-button variant="filled" href="#downloads">
+          <span class="material-symbols-outlined" slot="icon">download</span>
+          Download
+        </m3e-button>
+      </div>
+    </header>
+
+    <!-- Main Layout Grid -->
+    <div class="doc-layout">
+      <!-- Left Sidebar Navigation -->
+      <aside class="sidebar-nav">
+        <div class="sidebar-group-title">Getting Started</div>
+        <a href="#overview" class="sidebar-link active">
+          <span class="material-symbols-outlined">explore</span>
+          Overview & Philosophy
+        </a>
+        <a href="#architecture" class="sidebar-link">
+          <span class="material-symbols-outlined">shield</span>
+          Privilege Hierarchy
+        </a>
+        <a href="#setup-adb" class="sidebar-link">
+          <span class="material-symbols-outlined">terminal</span>
+          ADB Device Owner Setup
+        </a>
+        <a href="#setup-qr" class="sidebar-link">
+          <span class="material-symbols-outlined">qr_code_scanner</span>
+          QR Code Enrollment
+        </a>
+        <a href="#setup-shizuku" class="sidebar-link">
+          <span class="material-symbols-outlined">hub</span>
+          Shizuku & Root Bridge
+        </a>
+
+        <div class="sidebar-group-title">Core Features</div>
+        <a href="#feature-bags" class="sidebar-link">
+          <span class="material-symbols-outlined">category</span>
+          App Bags & Grouping
+        </a>
+        <a href="#feature-routines" class="sidebar-link">
+          <span class="material-symbols-outlined">schedule</span>
+          Routines & Auto-Start
+        </a>
+        <a href="#feature-zen" class="sidebar-link">
+          <span class="material-symbols-outlined">filter_tilt_shift</span>
+          Zen Mode & Kiosk Desktop
+        </a>
+        <a href="#feature-challenges" class="sidebar-link">
+          <span class="material-symbols-outlined">key</span>
+          Lock Keys & Challenges
+        </a>
+        <a href="#feature-dns" class="sidebar-link">
+          <span class="material-symbols-outlined">dns</span>
+          Private DNS Management
+        </a>
+        <a href="#feature-stealth" class="sidebar-link">
+          <span class="material-symbols-outlined">visibility_off</span>
+          Stealth & Dialer Code
+        </a>
+
+        <div class="sidebar-group-title">Resources & Support</div>
+        <a href="#technical-specs" class="sidebar-link">
+          <span class="material-symbols-outlined">integration_instructions</span>
+          Technical Architecture
+        </a>
+        <a href="#troubleshooting" class="sidebar-link">
+          <span class="material-symbols-outlined">help_center</span>
+          Troubleshooting & FAQs
+        </a>
+        <a href="#downloads" class="sidebar-link">
+          <span class="material-symbols-outlined">download</span>
+          Downloads & Releases
+        </a>
+      </aside>
+
+      <!-- Center Main Content -->
+      <main class="main-content">
+        <!-- Hero Section -->
+        <section class="hero-banner" id="overview">
+          <div class="hero-tagline">
+            <span class="material-symbols-outlined" style="font-size: 16px;">verified_user</span>
+            Privileged Android Digital Enforcement
+          </div>
+          <h1 class="hero-title">Immutable Focus for the Attention Economy</h1>
+          <p class="hero-description">
+            Brik eliminates compulsive mobile distractions by replacing fragile self-regulation with <strong>operating-system-level friction</strong>. By interfacing directly with Android enterprise APIs, applications are frozen, hidden, and uninstallation-protected at the kernel level.
+          </p>
+          <div class="hero-buttons">
+            <m3e-button variant="filled" href="#setup-adb">
+              <span class="material-symbols-outlined" slot="icon">rocket_launch</span>
+              Get Started via ADB
+            </m3e-button>
+            <m3e-button variant="tonal" href="#feature-bags">
+              <span class="material-symbols-outlined" slot="icon">apps</span>
+              Explore Features
+            </m3e-button>
+            <m3e-button variant="outlined" href="#downloads">
+              <span class="material-symbols-outlined" slot="icon">apk_install</span>
+              Download APK (v2.2.6)
+            </m3e-button>
+          </div>
+        </section>
+
+        <!-- Philosophy Section -->
+        <section class="doc-section" id="philosophy">
+          <h2>
+            <span class="material-symbols-outlined">psychology</span>
+            The Principle of Immutable Friction
+          </h2>
+          <p>
+            Standard digital wellbeing applications rely on <em>self-regulation</em> at the exact moment when self-regulation is weakest. Accessibility-based blockers can be toggled off in two taps, system overlays can be swiped away, and normal timer apps can be uninstalled when an impulsive dopamine urge strikes.
+          </p>
+
+          <m3e-callout variant="primary" shape="rounded">
+            <span class="material-symbols-outlined" slot="icon">lock</span>
+            <span slot="label">Why Brik is Non-Negotiable</span>
+            True focus requires absolute physical resistance. Once an application bag is locked with a secret passphrase, a randomized physical QR token in another room, or an external barcode, the deliberate physical effort required to reverse the decision interrupts dopamine-driven feedback loops.
+          </m3e-callout>
+        </section>
+
+        <!-- Privilege Hierarchy Section -->
+        <section class="doc-section" id="architecture">
+          <h2>
+            <span class="material-symbols-outlined">security</span>
+            Privileged Architecture Hierarchy
+          </h2>
+          <p>
+            Brik operates across a four-tier privilege model, automatically selecting the highest capability bridge while gracefully degrading based on your device environment:
+          </p>
+
+          <div class="feature-grid">
+            <m3e-card variant="filled">
+              <div slot="content">
+                <div class="feature-icon-wrapper">
+                  <span class="material-symbols-outlined">admin_panel_settings</span>
+                </div>
+                <h3>Tier 1: Device Owner (DPM)</h3>
+                <p>Native Android Enterprise API. Enforces kernel-level package suspension, total launcher icon concealment, and anti-tamper uninstallation lockout without root.</p>
+                <m3e-chip variant="assist">Maximum Enforcement</m3e-chip>
+              </div>
+            </m3e-card>
+
+            <m3e-card variant="filled">
+              <div slot="content">
+                <div class="feature-icon-wrapper">
+                  <span class="material-symbols-outlined">lan</span>
+                </div>
+                <h3>Tier 2: Dhizuku Bridge</h3>
+                <p>Delegated Device Owner IPC. Shares existing Device Owner privileges with other apps, granting complete policy enforcement without dedicated single-owner takeover.</p>
+                <m3e-chip variant="assist">Shared Enterprise</m3e-chip>
+              </div>
+            </m3e-card>
+
+            <m3e-card variant="filled">
+              <div slot="content">
+                <div class="feature-icon-wrapper">
+                  <span class="material-symbols-outlined">wifi_tethering</span>
+                </div>
+                <h3>Tier 3: Shizuku / Sui</h3>
+                <p>User-space ADB permission IPC. Performs package suspension and launcher hiding via wireless debugging. Requires zero PC connections after initial pairing.</p>
+                <m3e-chip variant="assist">No Computer Post-Setup</m3e-chip>
+              </div>
+            </m3e-card>
+
+            <m3e-card variant="filled">
+              <div slot="content">
+                <div class="feature-icon-wrapper">
+                  <span class="material-symbols-outlined">terminal</span>
+                </div>
+                <h3>Tier 4: Root Shell (`su`)</h3>
+                <p>Direct privileged shell execution via <code>libsu</code> for rooted devices running Magisk, KernelSU, or APatch with unrestricted command execution.</p>
+                <m3e-chip variant="assist">Rooted Power Users</m3e-chip>
+              </div>
+            </m3e-card>
+          </div>
+        </section>
+
+        <!-- Setup via ADB -->
+        <section class="doc-section" id="setup-adb">
+          <h2>
+            <span class="material-symbols-outlined">developer_mode</span>
+            Step-by-Step Setup via ADB
+          </h2>
+          <p>
+            Provisioning Brik as <strong>Device Owner</strong> gives you full immutable protection without needing root. Follow these simple steps using a computer and USB cable:
+          </p>
+
+          <m3e-callout variant="secondary" shape="rounded">
+            <span class="material-symbols-outlined" slot="icon">info</span>
+            <span slot="label">Prerequisites</span>
+            1. Enable <strong>Developer Options</strong> on your phone (tap <em>Build Number</em> 7 times in <em>Settings &gt; About Phone</em>).<br />
+            2. Enable <strong>USB Debugging</strong> (and <strong>USB Debugging (Security settings)</strong> on Xiaomi/HyperOS devices).<br />
+            3. Temporarily remove accounts under <em>Settings &gt; Accounts</em> (Google, WhatsApp, Work) if prompted with an account conflict.
+          </m3e-callout>
+
+          <h3>1. Connect & Verify Device</h3>
+          <p>Open your terminal or command prompt and confirm ADB recognizes your device:</p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>Terminal</span>
+              <button class="copy-btn" data-clipboard="adb devices">
+                <span class="material-symbols-outlined" style="font-size: 15px;">content_copy</span> Copy
+              </button>
+            </div>
+            <pre class="code-content">adb devices</pre>
+          </div>
+
+          <h3>2. Set Brik as Device Owner</h3>
+          <p>Execute the following command to elevate Brik into the Device Owner role:</p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>Terminal / Bash / PowerShell</span>
+              <button class="copy-btn" data-clipboard="adb shell dpm set-device-owner com.hotaro.brik/.receiver.BrikDeviceAdminReceiver">
+                <span class="material-symbols-outlined" style="font-size: 15px;">content_copy</span> Copy
+              </button>
+            </div>
+            <pre class="code-content">adb shell dpm set-device-owner com.hotaro.brik/.receiver.BrikDeviceAdminReceiver</pre>
+          </div>
+
+          <m3e-callout variant="tertiary" shape="rounded">
+            <span class="material-symbols-outlined" slot="icon">check_circle</span>
+            <span slot="label">Expected Output</span>
+            <code>Success: Device owner set to package ComponentInfo{com.hotaro.brik/com.hotaro.brik.receiver.BrikDeviceAdminReceiver}</code><br />
+            Once set, Brik gains full operating-system authority. You can now re-add your accounts!
+          </m3e-callout>
+        </section>
+
+        <!-- Setup via QR Code -->
+        <section class="doc-section" id="setup-qr">
+          <h2>
+            <span class="material-symbols-outlined">qr_code_2</span>
+            QR Code Enrollment (Factory Reset Setup)
+          </h2>
+          <p>
+            If you are setting up a dedicated focus phone or performing a fresh factory reset, Android allows zero-touch Device Owner enrollment via QR code during the initial welcome setup screen.
+          </p>
+
+          <ol style="margin-left: 1.5rem; line-height: 1.8; color: var(--md-sys-color-on-surface-variant);">
+            <li>Power on your newly factory-reset Android device.</li>
+            <li>On the initial <strong>Welcome / Start</strong> screen, tap repeatedly (6 times) in any blank space.</li>
+            <li>The device will launch a hidden camera QR scanner.</li>
+            <li>Scan the Brik Device Owner Provisioning QR payload.</li>
+            <li>Connect to Wi-Fi; Android will automatically download Brik, set it as Device Owner, and launch initial onboarding.</li>
+          </ol>
+        </section>
+
+        <!-- Core Features Deep Dive -->
+        <section class="doc-section" id="feature-bags">
+          <h2>
+            <span class="material-symbols-outlined">inventory_2</span>
+            App Bags & Targeted Grouping
+          </h2>
+          <p>
+            <strong>Bags</strong> are modular containers for grouping distracting applications. You can group apps by temptation level or context (e.g. <em>Social Doomscroll</em>, <em>Games</em>, <em>Shopping</em>, or <em>Streaming</em>).
+          </p>
+          <div class="feature-grid">
+            <m3e-card variant="outlined">
+              <div slot="content">
+                <h3>Single-App Auto Naming</h3>
+                <p>When creating a bag with a single selected application, Brik automatically adopts that app's label as the bag title while keeping it fully customizable.</p>
+              </div>
+            </m3e-card>
+            <m3e-card variant="outlined">
+              <div slot="content">
+                <h3>Package Search & Filter</h3>
+                <p>High-speed package indexing allows searching through all installed third-party apps and toggling system apps on demand.</p>
+              </div>
+            </m3e-card>
+            <m3e-card variant="outlined">
+              <div slot="content">
+                <h3>Non-Destructive Freeze</h3>
+                <p>Suspension freezes applications safely at the OS layer: all app logins, account states, and caches remain completely intact when unlocked.</p>
+              </div>
+            </m3e-card>
+          </div>
+        </section>
+
+        <!-- Routines -->
+        <section class="doc-section" id="feature-routines">
+          <h2>
+            <span class="material-symbols-outlined">event_repeat</span>
+            Routines & Automated Schedules
+          </h2>
+          <p>
+            Automated routines enforce strict recurring schedules (such as Work Hours, Bedtime Blocks, or Study Mornings) without requiring manual interaction.
+          </p>
+          <m3e-callout variant="primary" shape="rounded">
+            <span class="material-symbols-outlined" slot="icon">lock_clock</span>
+            <span slot="label">New in v2.2.6: Auto-Start on Screen Lock</span>
+            Enable the <strong>Auto-Start on Screen Lock</strong> toggle to automatically resume your active routine the moment you turn off your phone screen. If you temporarily pause a routine, customize a resume slider (0, 5, 10, 15, or 20 minutes) to prevent accidental infinite pauses.
+          </m3e-callout>
+        </section>
+
+        <!-- Zen Mode & Kiosk Desktop -->
+        <section class="doc-section" id="feature-zen">
+          <h2>
+            <span class="material-symbols-outlined">spa</span>
+            Zen Mode & Kiosk Desktop Launcher
+          </h2>
+          <p>
+            Zen Mode transforms your phone into an intentional, minimal sanctuary. The default complex launcher is replaced with an austere, typography-focused desktop.
+          </p>
+          <ul style="margin-left: 1.5rem; line-height: 1.8; color: var(--md-sys-color-on-surface-variant);">
+            <li><strong>Dynamic Theming</strong>: Adapts dynamically to Material 3 Light, Dark, or pure AMOLED Black.</li>
+            <li><strong>Monet Exit Action</strong>: Clean, filled primary Monet button with animated scroll behavior.</li>
+            <li><strong>Single-App Kiosk Lockdown</strong>: Pin your device into a single designated work tool (e.g. Kindle or Notes) disabling all distractions, notifications, and navigation bars.</li>
+          </ul>
+        </section>
+
+        <!-- Lock Keys & Physical Challenges -->
+        <section class="doc-section" id="feature-challenges">
+          <h2>
+            <span class="material-symbols-outlined">vpn_key</span>
+            Commitment Keys & Physical Challenges
+          </h2>
+          <p>
+            To defeat impulse unlocking, Brik introduces innovative commitment mechanisms:
+          </p>
+          <div class="feature-grid">
+            <m3e-card variant="filled">
+              <div slot="content">
+                <h3>Physical Barcode Pairing</h3>
+                <p>Pair an app bag with a physical book ISBN barcode or appliance in another room. To unlock, you must get up and physically scan that designated object.</p>
+              </div>
+            </m3e-card>
+
+            <m3e-card variant="filled">
+              <div slot="content">
+                <h3>Random QR Tokens</h3>
+                <p>Generates a cryptographic UUID token. Print it out or save it on your desktop computer to enforce intentional friction before accessing locked apps.</p>
+              </div>
+            </m3e-card>
+
+            <m3e-card variant="filled">
+              <div slot="content">
+                <h3>Secret Passphrase</h3>
+                <p>Set a custom complex password known only to an accountability partner or yourself.</p>
+              </div>
+            </m3e-card>
+
+            <m3e-card variant="filled">
+              <div slot="content">
+                <h3>Emergency Cookie Economy</h3>
+                <p>Store emergency tokens (cookies) that allow strictly limited, timed unfreezes for urgent real-life communications.</p>
+              </div>
+            </m3e-card>
+          </div>
+        </section>
+
+        <!-- Private DNS Management -->
+        <section class="doc-section" id="feature-dns">
+          <h2>
+            <span class="material-symbols-outlined">dns</span>
+            System Private DNS (DNS-over-TLS)
+          </h2>
+          <p>
+            Configure encrypted DNS-over-TLS across your entire device with zero VPN overhead using Android's native Private DNS manager.
+          </p>
+          <div class="feature-grid">
+            <m3e-card variant="outlined"><div slot="content"><strong>AdGuard</strong>: Blocks tracking scripts, analytics, and intrusive web ads.</div></m3e-card>
+            <m3e-card variant="outlined"><div slot="content"><strong>NextDNS</strong>: Custom cloud filtering and parental controls.</div></m3e-card>
+            <m3e-card variant="outlined"><div slot="content"><strong>Cloudflare / Quad9</strong>: Fast, privacy-first secure DNS resolution.</div></m3e-card>
+          </div>
+        </section>
+
+        <!-- Stealth & Dialer Code -->
+        <section class="doc-section" id="feature-stealth">
+          <h2>
+            <span class="material-symbols-outlined">dialpad</span>
+            Stealth Mode & Dialer Recovery
+          </h2>
+          <p>
+            For maximum focus, you can conceal Brik's app icon completely from your launcher. Launch Brik anytime by entering a secret code sequence into the native phone dialer:
+          </p>
+          <div class="code-block">
+            <div class="code-header">
+              <span>Phone Dialer Code</span>
+              <button class="copy-btn" data-clipboard="*#*#2745#*#*">
+                <span class="material-symbols-outlined" style="font-size: 15px;">content_copy</span> Copy
+              </button>
+            </div>
+            <pre class="code-content">*#*#2745#*#*</pre>
+          </div>
+        </section>
+
+        <!-- Technical Specifications -->
+        <section class="doc-section" id="technical-specs">
+          <h2>
+            <span class="material-symbols-outlined">architecture</span>
+            Technical Specifications & Architecture
+          </h2>
+          <p>
+            Brik is built in Kotlin with modern Android architectural best practices:
+          </p>
+          <ul style="margin-left: 1.5rem; line-height: 1.8; color: var(--md-sys-color-on-surface-variant);">
+            <li><strong>State & Concurrency</strong>: Kotlin Coroutines &amp; StateFlow with structured concurrency.</li>
+            <li><strong>Persistence</strong>: Room Database with type-safe schema migrations.</li>
+            <li><strong>Security Vault</strong>: Android Jetpack <code>EncryptedSharedPreferences</code> for secure key storage.</li>
+            <li><strong>Screen-Off Protection</strong>: Receivers utilize <code>goAsync()</code> and <code>PARTIAL_WAKE_LOCK</code> to guarantee DevicePolicyManager IPC completion before CPU sleep.</li>
+            <li><strong>Launcher Removal Synchronization</strong>: Cycles unhide-then-hide state on screen lock so Android's <code>PackageManagerService</code> broadcasts package removal to all OEM launchers.</li>
+          </ul>
+        </section>
+
+        <!-- Troubleshooting & FAQs -->
+        <section class="doc-section" id="troubleshooting">
+          <h2>
+            <span class="material-symbols-outlined">quiz</span>
+            Troubleshooting & Frequently Asked Questions
+          </h2>
+
+          <m3e-accordion>
+            <m3e-expansion-panel>
+              <m3e-expansion-header>
+                <strong>Why did ADB fail with "accounts already exist"?</strong>
+              </m3e-expansion-header>
+              <div style="padding: 1rem 0; line-height: 1.6; color: var(--md-sys-color-on-surface-variant);">
+                Android prohibits setting a Device Owner if user accounts (Google, WhatsApp, Work profile) exist on the device. Temporarily remove the accounts in <em>Settings &gt; Accounts</em>, run the ADB command, and re-add your accounts immediately after.
+              </div>
+            </m3e-expansion-panel>
+
+            <m3e-expansion-panel>
+              <m3e-expansion-header>
+                <strong>How do I cleanly uninstall Brik or remove Device Owner?</strong>
+              </m3e-expansion-header>
+              <div style="padding: 1rem 0; line-height: 1.6; color: var(--md-sys-color-on-surface-variant);">
+                Open Brik &gt; <em>Tools</em> &gt; <em>Security</em> and tap <strong>De-provision Device Owner</strong> by verifying your security key. Alternatively, run via ADB:<br />
+                <code>adb shell dpm remove-active-admin com.hotaro.brik/.receiver.BrikDeviceAdminReceiver</code>
+              </div>
+            </m3e-expansion-panel>
+
+            <m3e-expansion-panel>
+              <m3e-expansion-header>
+                <strong>Why did unhidden apps stay greyed out on some launchers?</strong>
+              </m3e-expansion-header>
+              <div style="padding: 1rem 0; line-height: 1.6; color: var(--md-sys-color-on-surface-variant);">
+                In v2.2.6, Brik introduced an automatic unhide-to-hide state cycle upon screen lock. This forces <code>PackageManagerService</code> to broadcast package removal events to OEM launchers (MIUI, HyperOS, OneUI), completely dropping greyed-out icons.
+              </div>
+            </m3e-expansion-panel>
+
+            <m3e-expansion-panel>
+              <m3e-expansion-header>
+                <strong>What is the difference between FOSS and Full variants?</strong>
+              </m3e-expansion-header>
+              <div style="padding: 1rem 0; line-height: 1.6; color: var(--md-sys-color-on-surface-variant);">
+                The <strong>FOSS</strong> variant uses the open-source ZXing barcode engine and contains zero proprietary dependencies (100% compliant with F-Droid). The <strong>Full</strong> variant includes Google ML Kit Barcode Scanning for ultra-fast, high-framerate QR detection.
+              </div>
+            </m3e-expansion-panel>
+          </m3e-accordion>
+        </section>
+
+        <!-- Downloads & Releases -->
+        <section class="doc-section" id="downloads">
+          <h2>
+            <span class="material-symbols-outlined">cloud_download</span>
+            Downloads & Release Verification
+          </h2>
+          <p>
+            Always verify APK package integrity against the official release hashes:
+          </p>
+
+          <div class="downloads-card-grid">
+            <m3e-card variant="filled">
+              <div slot="content">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                  <h3>Full Release (ML Kit)</h3>
+                  <m3e-badge label="Recommended" variant="primary"></m3e-badge>
+                </div>
+                <p>Includes Google ML Kit for high-speed hardware QR scanning and autofocus.</p>
+                <m3e-button variant="filled" href="https://github.com/Hotaro26/brik/releases/download/v2.2.6/app-full-release.apk" style="margin-top: 1rem;">
+                  <span class="material-symbols-outlined" slot="icon">download</span>
+                  Download app-full-release.apk (9.2 MB)
+                </m3e-button>
+                <div class="hash-badge">
+                  <span>SHA-256: 040f244907af35470f810daf4503f3bda28f2133beee49c1b445922554f03647</span>
+                  <button class="copy-btn" data-clipboard="040f244907af35470f810daf4503f3bda28f2133beee49c1b445922554f03647">Copy</button>
+                </div>
+              </div>
+            </m3e-card>
+
+            <m3e-card variant="filled">
+              <div slot="content">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem;">
+                  <h3>FOSS Release (ZXing)</h3>
+                  <m3e-badge label="F-Droid" variant="secondary"></m3e-badge>
+                </div>
+                <p>100% Free &amp; Open-Source Software with zero proprietary dependencies.</p>
+                <m3e-button variant="tonal" href="https://github.com/Hotaro26/brik/releases/download/v2.2.6/app-foss-release.apk" style="margin-top: 1rem;">
+                  <span class="material-symbols-outlined" slot="icon">download</span>
+                  Download app-foss-release.apk (2.9 MB)
+                </m3e-button>
+                <div class="hash-badge">
+                  <span>SHA-256: 807f79ba2c2d2b62f80b0e3a91260402ab8f0280d2e7920fb674e182024fb693</span>
+                  <button class="copy-btn" data-clipboard="807f79ba2c2d2b62f80b0e3a91260402ab8f0280d2e7920fb674e182024fb693">Copy</button>
+                </div>
+              </div>
+            </m3e-card>
+          </div>
+
+          <div style="margin-top: 2rem; padding: 1rem; border-radius: 12px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.06); font-size: 0.82rem;">
+            <strong>Official Signing Key SHA-256:</strong><br />
+            <code>9946cb57222e6217b02b1ef1f8218af4a7e01f173e3592416eaefca22c4cecd0</code>
+          </div>
+        </section>
+
+        <!-- Footer -->
+        <footer style="margin-top: 5rem; padding-top: 2rem; border-top: 1px solid var(--md-sys-color-outline-variant, rgba(255, 255, 255, 0.1)); text-align: center; color: var(--md-sys-color-on-surface-variant); font-size: 0.88rem;">
+          <p>Brik is open-source software released under the Apache-2.0 License.</p>
+          <p style="margin-top: 0.5rem;">Engineered with Material 3 Expressive web components.</p>
+        </footer>
+      </main>
+
+      <!-- Right Table of Contents -->
+      <aside class="toc-sidebar">
+        <div class="toc-title">On this page</div>
+        <a href="#overview" class="toc-link">Overview</a>
+        <a href="#philosophy" class="toc-link">Philosophy</a>
+        <a href="#architecture" class="toc-link">Privilege Hierarchy</a>
+        <a href="#setup-adb" class="toc-link">ADB Setup Guide</a>
+        <a href="#setup-qr" class="toc-link">QR Enrollment</a>
+        <a href="#feature-bags" class="toc-link">App Bags</a>
+        <a href="#feature-routines" class="toc-link">Routines</a>
+        <a href="#feature-zen" class="toc-link">Zen & Kiosk Mode</a>
+        <a href="#feature-challenges" class="toc-link">Commitment Keys</a>
+        <a href="#feature-dns" class="toc-link">Private DNS</a>
+        <a href="#feature-stealth" class="toc-link">Stealth Mode</a>
+        <a href="#technical-specs" class="toc-link">Specifications</a>
+        <a href="#troubleshooting" class="toc-link">Troubleshooting</a>
+        <a href="#downloads" class="toc-link">Downloads</a>
+      </aside>
+    </div>
+  </m3e-theme>
+
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

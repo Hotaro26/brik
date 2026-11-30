@@ -13,3 +13,5 @@
 *.keystore
 /keys
 com.hotaro.brik.yml
+docs/node_modules/
+docs/dist/
