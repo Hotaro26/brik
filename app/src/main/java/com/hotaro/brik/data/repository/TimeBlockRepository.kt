@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.util.Log
 import com.hotaro.brik.data.model.ActiveTimeBlockState
 import com.hotaro.brik.data.model.AutomatedRoutine
 import com.hotaro.brik.data.model.FocusMode
@@ -256,6 +257,28 @@ class TimeBlockRepository(private val context: Context) {
         }
     }
 
+    fun isRoutineActive(routine: AutomatedRoutine, calendar: Calendar = Calendar.getInstance()): Boolean {
+        if (!routine.isEnabled) return false
+        val isWithinTime = isRoutineWithinTime(routine, calendar)
+        if (!isWithinTime) return false
+
+        val currentHour = calendar.get(Calendar.HOUR_OF_DAY)
+        val currentMinute = calendar.get(Calendar.MINUTE)
+        val currentDayMinutes = currentHour * 60 + currentMinute
+
+        val isBreakActive = routine.breaks.any { b ->
+            if (!b.isEnabled) return@any false
+            val bStart = b.startHour * 60 + b.startMinute
+            val bEnd = b.endHour * 60 + b.endMinute
+            if (bStart <= bEnd) {
+                currentDayMinutes in bStart until bEnd
+            } else {
+                currentDayMinutes >= bStart || currentDayMinutes < bEnd
+            }
+        }
+        return !isBreakActive
+    }
+
     fun saveRoutine(routine: AutomatedRoutine): AutomatedRoutine {
         val sanitizedRoutine = if (routine.isEnabled || !isRoutineWithinTime(routine)) {
             routine.copy(pausedAtMillis = null)
@@ -344,6 +367,12 @@ class TimeBlockRepository(private val context: Context) {
      * - Schedules upcoming AlarmManager triggers
      */
     fun syncActiveBlocks(context: Context) {
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            syncActiveBlocksInternal(context, isSuspendExecution = false)
+        }
+    }
+
+    suspend fun syncActiveBlocksInternal(context: Context, isSuspendExecution: Boolean = true) {
         val now = System.currentTimeMillis()
         val calendar = Calendar.getInstance()
         val currentDay = calendar.get(Calendar.DAY_OF_WEEK) // 1=Sun .. 7=Sat
@@ -431,6 +460,9 @@ class TimeBlockRepository(private val context: Context) {
         }
 
         // 3. Collect packages to suspend vs hide
+        val allBags = bagRepository.bags.value
+        val bagsById = allBags.associateBy { it.id }
+
         val packagesToSuspend = mutableSetOf<String>()
         val packagesToHide = mutableSetOf<String>()
         var needDnsBlocking = false
@@ -438,7 +470,8 @@ class TimeBlockRepository(private val context: Context) {
 
         // From manual active locks
         keyRepository.activeLocks.value.forEach { lock ->
-            if (lock.actionType == com.hotaro.brik.data.model.BagAction.HIDE) {
+            val bag = bagsById[lock.bagId]
+            if (lock.actionType == com.hotaro.brik.data.model.BagAction.HIDE || bag?.actionType == com.hotaro.brik.data.model.BagAction.HIDE) {
                 packagesToHide.addAll(lock.packageNames)
             } else {
                 packagesToSuspend.addAll(lock.packageNames)
@@ -446,9 +479,6 @@ class TimeBlockRepository(private val context: Context) {
         }
 
         // From active Focus Mode
-        val allBags = bagRepository.bags.value
-        val bagsById = allBags.associateBy { it.id }
-
         activeFocusMode?.let { mode ->
             val explicitPackages = mode.targetPackageNames
             if (mode.hideAppsInsteadOfSuspend) {
@@ -518,21 +548,12 @@ class TimeBlockRepository(private val context: Context) {
         val hideList = packagesToHide.toList()
         val unhideList = packagesToUnhide.toList()
         val appCtx = context.applicationContext
-        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
-            if (hideList.isNotEmpty()) {
-                PolicyBridgeManager.setPackagesHidden(appCtx, hideList, true)
-            }
-            if (suspendList.isNotEmpty()) {
-                PolicyBridgeManager.suspendPackages(appCtx, suspendList, true)
-                PolicyBridgeManager.setUninstallBlocked(appCtx, suspendList, true)
-            }
-            if (unhideList.isNotEmpty()) {
-                PolicyBridgeManager.setPackagesHidden(appCtx, unhideList, false)
-            }
-            if (unsuspendList.isNotEmpty()) {
-                kotlinx.coroutines.delay(100L)
-                PolicyBridgeManager.suspendPackages(appCtx, unsuspendList, false)
-                PolicyBridgeManager.setUninstallBlocked(appCtx, unsuspendList, false)
+
+        if (isSuspendExecution) {
+            applyPoliciesInternal(appCtx, hideList, suspendList, unhideList, unsuspendList)
+        } else {
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+                applyPoliciesInternal(appCtx, hideList, suspendList, unhideList, unsuspendList)
             }
         }
 
@@ -599,6 +620,32 @@ class TimeBlockRepository(private val context: Context) {
         scheduleNextAlarm(context)
     }
 
+    private suspend fun applyPoliciesInternal(
+        appCtx: Context,
+        hideList: List<String>,
+        suspendList: List<String>,
+        unhideList: List<String>,
+        unsuspendList: List<String>
+    ) {
+        if (hideList.isNotEmpty()) {
+            PolicyBridgeManager.setPackagesHidden(appCtx, hideList, true)
+        }
+        if (suspendList.isNotEmpty()) {
+            PolicyBridgeManager.suspendPackages(appCtx, suspendList, true)
+            PolicyBridgeManager.setUninstallBlocked(appCtx, suspendList, true)
+        }
+        if (unhideList.isNotEmpty()) {
+            PolicyBridgeManager.setPackagesHidden(appCtx, unhideList, false)
+        }
+        if (unsuspendList.isNotEmpty()) {
+            kotlinx.coroutines.delay(100L)
+            PolicyBridgeManager.suspendPackages(appCtx, unsuspendList, false)
+            PolicyBridgeManager.setUninstallBlocked(appCtx, unsuspendList, false)
+        }
+    }
+
+    private var lastScreenLockEnforced = 0L
+
     /**
      * Called strictly when the screen turns off / locks (Intent.ACTION_SCREEN_OFF).
      * Automatically resumes any paused routines that have autoStartOnScreenLock enabled
@@ -607,26 +654,37 @@ class TimeBlockRepository(private val context: Context) {
     fun onScreenLocked(context: Context) {
         val appCtx = context.applicationContext
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
-            try {
-                val nowCal = Calendar.getInstance()
-                val updatedRoutines = _routines.value.map { routine ->
-                    if (!routine.isEnabled && routine.autoStartOnScreenLock && routine.pausedAtMillis != null) {
-                        if (isRoutineWithinTime(routine, nowCal)) {
-                            routine.copy(isEnabled = true, pausedAtMillis = null)
-                        } else {
-                            routine.copy(pausedAtMillis = null)
-                        }
+            onScreenLockedInternal(appCtx)
+        }
+    }
+
+    suspend fun onScreenLockedInternal(context: Context) {
+        val now = System.currentTimeMillis()
+        if (now - lastScreenLockEnforced < 1000L) {
+            Log.d("BrikLock", "onScreenLockedInternal: debounced (<1s)")
+            return
+        }
+        lastScreenLockEnforced = now
+
+        try {
+            val nowCal = Calendar.getInstance()
+            val updatedRoutines = _routines.value.map { routine ->
+                if (!routine.isEnabled && routine.autoStartOnScreenLock && routine.pausedAtMillis != null) {
+                    if (isRoutineWithinTime(routine, nowCal)) {
+                        routine.copy(isEnabled = true, pausedAtMillis = null)
                     } else {
-                        routine
+                        routine.copy(pausedAtMillis = null)
                     }
+                } else {
+                    routine
                 }
-                if (updatedRoutines != _routines.value) {
-                    persistRoutines(updatedRoutines)
-                }
-                reEnforceLockedAndHiddenApps(appCtx)
-            } catch (e: Throwable) {
-                e.printStackTrace()
             }
+            if (updatedRoutines != _routines.value) {
+                persistRoutines(updatedRoutines)
+            }
+            reEnforceLockedAndHiddenAppsInternal(context)
+        } catch (e: Throwable) {
+            e.printStackTrace()
         }
     }
 
@@ -638,56 +696,65 @@ class TimeBlockRepository(private val context: Context) {
     fun reEnforceLockedAndHiddenApps(context: Context) {
         val appCtx = context.applicationContext
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
-            try {
-                val nowCal = Calendar.getInstance()
-                val allBags = bagRepository.bags.value
-                val bagsById = allBags.associateBy { it.id }
+            reEnforceLockedAndHiddenAppsInternal(appCtx)
+        }
+    }
 
-                val keyRepo = keyRepository
-                val hiddenFromBags = keyRepo.activeLocks.value
-                    .filter { it.actionType == com.hotaro.brik.data.model.BagAction.HIDE }
-                    .flatMap { it.packageNames }
+    suspend fun reEnforceLockedAndHiddenAppsInternal(context: Context) {
+        val appCtx = context.applicationContext
+        try {
+            val nowCal = Calendar.getInstance()
+            val allBags = bagRepository.bags.value
+            val bagsById = allBags.associateBy { it.id }
 
-                val appLimitHidden = AppLimitRepository(appCtx).limits.value.values
-                    .filter { (it.isRestricted || it.dailyLimitMinutes == 0) && it.blockMode == "hide" }
-                    .map { it.packageName }
+            val keyRepo = keyRepository
+            val hiddenFromBags = keyRepo.activeLocks.value
+                .filter { lock ->
+                    lock.actionType == com.hotaro.brik.data.model.BagAction.HIDE ||
+                    bagsById[lock.bagId]?.actionType == com.hotaro.brik.data.model.BagAction.HIDE
+                }
+                .flatMap { it.packageNames }
 
-                val routineOrFocusHidden = mutableSetOf<String>()
-                _focusModes.value.filter { it.isRunning }.forEach { mode ->
-                    if (mode.hideAppsInsteadOfSuspend) {
-                        routineOrFocusHidden.addAll(resolvePackages(mode.targetBagIds, mode.targetPackageNames))
-                    } else {
-                        mode.targetBagIds.forEach { bagId ->
-                            val bag = bagsById[bagId]
-                            if (bag?.actionType == com.hotaro.brik.data.model.BagAction.HIDE) {
-                                routineOrFocusHidden.addAll(bag.packageNames)
-                            }
+            val appLimitHidden = AppLimitRepository(appCtx).limits.value.values
+                .filter { (it.isRestricted || it.dailyLimitMinutes == 0) && it.blockMode == "hide" }
+                .map { it.packageName }
+
+            val routineOrFocusHidden = mutableSetOf<String>()
+            _focusModes.value.filter { it.isRunning }.forEach { mode ->
+                if (mode.hideAppsInsteadOfSuspend) {
+                    routineOrFocusHidden.addAll(resolvePackages(mode.targetBagIds, mode.targetPackageNames))
+                } else {
+                    mode.targetBagIds.forEach { bagId ->
+                        val bag = bagsById[bagId]
+                        if (bag?.actionType == com.hotaro.brik.data.model.BagAction.HIDE) {
+                            routineOrFocusHidden.addAll(bag.packageNames)
                         }
                     }
                 }
-
-                _routines.value.filter { it.isEnabled && isRoutineWithinTime(it, nowCal) }.forEach { routine ->
-                    if (routine.hideAppsInsteadOfSuspend) {
-                        routineOrFocusHidden.addAll(resolvePackages(routine.targetBagIds, routine.targetPackageNames))
-                    } else {
-                        routine.targetBagIds.forEach { bagId ->
-                            val bag = bagsById[bagId]
-                            if (bag?.actionType == com.hotaro.brik.data.model.BagAction.HIDE) {
-                                routineOrFocusHidden.addAll(bag.packageNames)
-                            }
-                        }
-                    }
-                }
-
-                val allToHide = (hiddenFromBags + appLimitHidden + routineOrFocusHidden).distinct()
-                if (allToHide.isNotEmpty()) {
-                    PolicyBridgeManager.setPackagesHidden(appCtx, allToHide, true)
-                }
-
-                syncActiveBlocks(appCtx)
-            } catch (e: Throwable) {
-                e.printStackTrace()
             }
+
+            _routines.value.filter { isRoutineActive(it, nowCal) }.forEach { routine ->
+                if (routine.hideAppsInsteadOfSuspend) {
+                    routineOrFocusHidden.addAll(resolvePackages(routine.targetBagIds, routine.targetPackageNames))
+                } else {
+                    routine.targetBagIds.forEach { bagId ->
+                        val bag = bagsById[bagId]
+                        if (bag?.actionType == com.hotaro.brik.data.model.BagAction.HIDE) {
+                            routineOrFocusHidden.addAll(bag.packageNames)
+                        }
+                    }
+                }
+            }
+
+            val allToHide = (hiddenFromBags + appLimitHidden + routineOrFocusHidden).distinct()
+            Log.d("BrikLock", "reEnforceLockedAndHiddenAppsInternal: enforcing hide on $allToHide")
+            if (allToHide.isNotEmpty()) {
+                PolicyBridgeManager.setPackagesHidden(appCtx, allToHide, true)
+            }
+
+            syncActiveBlocksInternal(appCtx, isSuspendExecution = true)
+        } catch (e: Throwable) {
+            e.printStackTrace()
         }
     }
 

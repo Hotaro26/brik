@@ -16,6 +16,11 @@ import com.hotaro.brik.util.ScannerPreferences
 import com.hotaro.brik.util.SideloadLockManager
 import com.hotaro.brik.util.WindDownManager
 import com.hotaro.brik.util.ZenManager
+import android.os.PowerManager
+import android.util.Log
+import com.hotaro.brik.data.repository.TimeBlockRepository
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class BrikApp : Application() {
@@ -91,13 +96,38 @@ class BrikApp : Application() {
         registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 val app = this@BrikApp
-                when (intent?.action) {
-                    Intent.ACTION_SCREEN_OFF -> {
-                        EmergencyManager.onScreenLocked(app)
-                        com.hotaro.brik.data.repository.TimeBlockRepository.getInstance(app).onScreenLocked(app)
-                    }
-                    Intent.ACTION_USER_PRESENT -> {
-                        com.hotaro.brik.data.repository.TimeBlockRepository.getInstance(app).reEnforceLockedAndHiddenApps(app)
+                val action = intent?.action ?: return
+                val pendingResult = goAsync()
+                val powerManager = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                val wakeLock = powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "brik:screen_state_lock")
+                try {
+                    wakeLock?.acquire(10_000L)
+                } catch (_: Throwable) {}
+
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        when (action) {
+                            Intent.ACTION_SCREEN_OFF -> {
+                                Log.d("BrikLock", "ACTION_SCREEN_OFF received in BrikApp")
+                                EmergencyManager.onScreenLocked(app)
+                                TimeBlockRepository.getInstance(app).onScreenLockedInternal(app)
+                            }
+                            Intent.ACTION_USER_PRESENT -> {
+                                Log.d("BrikLock", "ACTION_USER_PRESENT received in BrikApp")
+                                TimeBlockRepository.getInstance(app).reEnforceLockedAndHiddenAppsInternal(app)
+                            }
+                        }
+                    } catch (e: Throwable) {
+                        e.printStackTrace()
+                    } finally {
+                        try {
+                            if (wakeLock?.isHeld == true) {
+                                wakeLock.release()
+                            }
+                        } catch (_: Throwable) {}
+                        try {
+                            pendingResult.finish()
+                        } catch (_: Throwable) {}
                     }
                 }
             }

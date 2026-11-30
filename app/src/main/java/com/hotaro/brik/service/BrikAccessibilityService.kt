@@ -15,6 +15,11 @@ import android.telephony.TelephonyCallback
 import android.telephony.TelephonyManager
 import android.text.TextUtils
 import android.view.accessibility.AccessibilityEvent
+import android.os.PowerManager
+import android.util.Log
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.hotaro.brik.MainActivity
 import com.hotaro.brik.util.GrayscaleManager
 import com.hotaro.brik.util.KioskPreferences
@@ -28,7 +33,31 @@ class BrikAccessibilityService : AccessibilityService() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action == Intent.ACTION_SCREEN_OFF) {
-                com.hotaro.brik.data.repository.TimeBlockRepository.getInstance(applicationContext).onScreenLocked(applicationContext)
+                val app = applicationContext
+                val pendingResult = goAsync()
+                val powerManager = app.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                val wakeLock = powerManager?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "brik:a11y_screen_off")
+                try {
+                    wakeLock?.acquire(10_000L)
+                } catch (_: Throwable) {}
+
+                CoroutineScope(Dispatchers.IO).launch {
+                    try {
+                        Log.d("BrikLock", "ACTION_SCREEN_OFF received in BrikAccessibilityService")
+                        com.hotaro.brik.data.repository.TimeBlockRepository.getInstance(app).onScreenLockedInternal(app)
+                    } catch (e: Throwable) {
+                        e.printStackTrace()
+                    } finally {
+                        try {
+                            if (wakeLock?.isHeld == true) {
+                                wakeLock.release()
+                            }
+                        } catch (_: Throwable) {}
+                        try {
+                            pendingResult.finish()
+                        } catch (_: Throwable) {}
+                    }
+                }
             }
         }
     }

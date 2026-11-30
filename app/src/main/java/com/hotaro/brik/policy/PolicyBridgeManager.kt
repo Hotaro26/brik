@@ -130,22 +130,25 @@ object PolicyBridgeManager {
         return manager
     }
 
+    fun isPackageInstalled(pm: PackageManager, pkg: String): Boolean {
+        return runCatching {
+            val flags = PackageManager.MATCH_UNINSTALLED_PACKAGES
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(flags.toLong()))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.getPackageInfo(pkg, flags)
+            }
+        }.isSuccess
+    }
+
     /**
      * App Blocking: suspend or unsuspend packages.
      */
     fun suspendPackages(context: Context, packages: List<String>, suspend: Boolean): Result<Boolean> {
         val status = getBridgeStatus(context)
         val pm = context.packageManager
-        val installed = packages.filter { pkg ->
-            runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
-                } else {
-                    @Suppress("DEPRECATION")
-                    pm.getPackageInfo(pkg, 0)
-                }
-            }.isSuccess
-        }
+        val installed = packages.filter { pkg -> isPackageInstalled(pm, pkg) }
         if (installed.isEmpty()) return Result.success(true)
         return runCatching {
             when (status.activeBridge) {
@@ -264,7 +267,9 @@ object PolicyBridgeManager {
                         } catch (e: Throwable) {
                             e.printStackTrace()
                         }
-                        dpm.setApplicationHidden(dar, packageName, true)
+                        val hideSuccess = dpm.setApplicationHidden(dar, packageName, true)
+                        android.util.Log.d("BrikPolicy", "setApplicationHidden (DO): pkg=$packageName hidden=true success=$hideSuccess")
+                        hideSuccess
                     } else {
                         val unhideSuccess = dpm.setApplicationHidden(dar, packageName, false)
                         try {
@@ -272,6 +277,7 @@ object PolicyBridgeManager {
                         } catch (e: Throwable) {
                             e.printStackTrace()
                         }
+                        android.util.Log.d("BrikPolicy", "setApplicationHidden (DO): pkg=$packageName hidden=false success=$unhideSuccess")
                         unhideSuccess
                     }
                 }
@@ -284,7 +290,9 @@ object PolicyBridgeManager {
                         } catch (e: Throwable) {
                             e.printStackTrace()
                         }
-                        dpm.setApplicationHidden(dar, packageName, true)
+                        val hideSuccess = dpm.setApplicationHidden(dar, packageName, true)
+                        android.util.Log.d("BrikPolicy", "setApplicationHidden (Dhizuku): pkg=$packageName hidden=true success=$hideSuccess")
+                        hideSuccess
                     } else {
                         val unhideSuccess = dpm.setApplicationHidden(dar, packageName, false)
                         try {
@@ -292,6 +300,7 @@ object PolicyBridgeManager {
                         } catch (e: Throwable) {
                             e.printStackTrace()
                         }
+                        android.util.Log.d("BrikPolicy", "setApplicationHidden (Dhizuku): pkg=$packageName hidden=false success=$unhideSuccess")
                         unhideSuccess
                     }
                 }
@@ -334,16 +343,8 @@ object PolicyBridgeManager {
      */
     fun setPackagesHidden(context: Context, packageNames: List<String>, hidden: Boolean): Result<Boolean> {
         val pm = context.packageManager
-        val installed = packageNames.filter { pkg ->
-            runCatching {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
-                } else {
-                    @Suppress("DEPRECATION")
-                    pm.getPackageInfo(pkg, 0)
-                }
-            }.isSuccess
-        }
+        val installed = packageNames.filter { pkg -> isPackageInstalled(pm, pkg) }
+        android.util.Log.d("BrikPolicy", "setPackagesHidden: hidden=$hidden, targets=$packageNames, installed=$installed")
         for (pkg in installed) {
             try {
                 setApplicationHidden(context, pkg, hidden)
