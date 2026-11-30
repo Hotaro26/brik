@@ -15,7 +15,7 @@
       <a href="#overview" class="brand-section">
         <img src="./brik_icon.svg" alt="Brik Logo" class="brand-logo" />
         <span class="brand-title">Brik</span>
-        <m3e-badge label="v2.2.6" variant="primary"></m3e-badge>
+        <span class="version-tag" id="header-version">v2.2.6</span>
       </a>
 
       <div class="search-container">
@@ -27,10 +27,12 @@
         <!-- Palette Switcher -->
         <select id="palette-select" class="search-input" style="width: auto; padding-left: 0.85rem; cursor: pointer;">
           <option value="#E55B2B" selected>Brik Flame</option>
+          <option value="#A10028">Cherry Red</option>
+          <option value="#E91E63">Sweet Pink</option>
+          <option value="monochrome">Monochrome</option>
           <option value="#6750A4">M3 Purple</option>
           <option value="#00897B">Teal Zen</option>
           <option value="#2196F3">Cobalt Blue</option>
-          <option value="#D32F2F">Crimson Lock</option>
         </select>
 
         <!-- Theme Mode Switcher -->
@@ -138,9 +140,9 @@
               <span class="material-symbols-outlined" slot="icon">apps</span>
               Explore Features
             </m3e-button>
-            <m3e-button variant="outlined" href="#downloads">
+            <m3e-button variant="outlined" id="hero-download-btn" href="#downloads">
               <span class="material-symbols-outlined" slot="icon">apk_install</span>
-              Download APK (v2.2.6)
+              <span id="hero-download-label">Download APK (v2.2.6)</span>
             </m3e-button>
           </div>
         </section>
@@ -494,12 +496,18 @@
 
         <!-- Downloads & Releases -->
         <section class="doc-section" id="downloads">
-          <h2>
-            <span class="material-symbols-outlined">cloud_download</span>
-            Downloads & Release Verification
-          </h2>
+          <div style="display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+            <h2>
+              <span class="material-symbols-outlined">cloud_download</span>
+              Downloads & Release Verification
+            </h2>
+            <div style="display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; color: var(--md-sys-color-on-surface-variant);">
+              <span class="version-tag" id="download-release-tag">v2.2.6</span>
+              <span id="download-release-date">Latest Release</span>
+            </div>
+          </div>
           <p>
-            Always verify APK package integrity against the official release hashes:
+            Always verify APK package integrity against official release hashes fetched directly from GitHub:
           </p>
 
           <div class="downloads-card-grid">
@@ -510,13 +518,13 @@
                   <m3e-badge label="Recommended" variant="primary"></m3e-badge>
                 </div>
                 <p>Includes Google ML Kit for high-speed hardware QR scanning and autofocus.</p>
-                <m3e-button variant="filled" href="https://github.com/Hotaro26/brik/releases/download/v2.2.6/app-full-release.apk" style="margin-top: 1rem;">
+                <m3e-button variant="filled" id="download-full-btn" href="https://github.com/Hotaro26/brik/releases/download/v2.2.6/app-full-release.apk" style="margin-top: 1rem;">
                   <span class="material-symbols-outlined" slot="icon">download</span>
-                  Download app-full-release.apk (9.2 MB)
+                  <span id="download-full-label">Download app-full-release.apk (9.2 MB)</span>
                 </m3e-button>
                 <div class="hash-badge">
-                  <span>SHA-256: 040f244907af35470f810daf4503f3bda28f2133beee49c1b445922554f03647</span>
-                  <button class="copy-btn" data-clipboard="040f244907af35470f810daf4503f3bda28f2133beee49c1b445922554f03647">Copy</button>
+                  <span id="download-full-hash-text">SHA-256: 040f244907af35470f810daf4503f3bda28f2133beee49c1b445922554f03647</span>
+                  <button class="copy-btn" id="download-full-copy-btn" data-clipboard="040f244907af35470f810daf4503f3bda28f2133beee49c1b445922554f03647">Copy</button>
                 </div>
               </div>
             </m3e-card>
@@ -528,13 +536,13 @@
                   <m3e-badge label="F-Droid" variant="secondary"></m3e-badge>
                 </div>
                 <p>100% Free &amp; Open-Source Software with zero proprietary dependencies.</p>
-                <m3e-button variant="tonal" href="https://github.com/Hotaro26/brik/releases/download/v2.2.6/app-foss-release.apk" style="margin-top: 1rem;">
+                <m3e-button variant="tonal" id="download-foss-btn" href="https://github.com/Hotaro26/brik/releases/download/v2.2.6/app-foss-release.apk" style="margin-top: 1rem;">
                   <span class="material-symbols-outlined" slot="icon">download</span>
-                  Download app-foss-release.apk (2.9 MB)
+                  <span id="download-foss-label">Download app-foss-release.apk (2.9 MB)</span>
                 </m3e-button>
                 <div class="hash-badge">
-                  <span>SHA-256: 807f79ba2c2d2b62f80b0e3a91260402ab8f0280d2e7920fb674e182024fb693</span>
-                  <button class="copy-btn" data-clipboard="807f79ba2c2d2b62f80b0e3a91260402ab8f0280d2e7920fb674e182024fb693">Copy</button>
+                  <span id="download-foss-hash-text">SHA-256: 807f79ba2c2d2b62f80b0e3a91260402ab8f0280d2e7920fb674e182024fb693</span>
+                  <button class="copy-btn" id="download-foss-copy-btn" data-clipboard="807f79ba2c2d2b62f80b0e3a91260402ab8f0280d2e7920fb674e182024fb693">Copy</button>
                 </div>
               </div>
             </m3e-card>
