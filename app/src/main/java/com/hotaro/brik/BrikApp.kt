@@ -84,11 +84,21 @@ class BrikApp : Application() {
             }
         }
 
-        val screenLockFilter = IntentFilter(Intent.ACTION_SCREEN_OFF)
+        val screenLockFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
         registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent?.action == Intent.ACTION_SCREEN_OFF) {
-                    EmergencyManager.onScreenLocked(this@BrikApp)
+                val app = this@BrikApp
+                when (intent?.action) {
+                    Intent.ACTION_SCREEN_OFF -> {
+                        EmergencyManager.onScreenLocked(app)
+                        com.hotaro.brik.data.repository.TimeBlockRepository.getInstance(app).reEnforceLockedAndHiddenApps(app)
+                    }
+                    Intent.ACTION_USER_PRESENT -> {
+                        com.hotaro.brik.data.repository.TimeBlockRepository.getInstance(app).reEnforceLockedAndHiddenApps(app)
+                    }
                 }
             }
         }, screenLockFilter)

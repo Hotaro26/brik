@@ -57,7 +57,10 @@ data class AutomatedRoutine(
     val keySecret: String? = null,
     val savedKeyId: String? = null,
     val isActiveNow: Boolean = false,
-    val hideAppsInsteadOfSuspend: Boolean = false
+    val hideAppsInsteadOfSuspend: Boolean = false,
+    val autoStartOnScreenLock: Boolean = true,
+    val autoStartTimerMinutes: Int = 0,
+    val pausedAtMillis: Long? = null
 )
 
 enum class TimeBlockType {

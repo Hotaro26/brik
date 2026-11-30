@@ -236,34 +236,70 @@ object PolicyBridgeManager {
 
     /**
      * App Hiding: hide or unhide package completely.
+     * Includes dual-lock: suspends and protects package against uninstall so it
+     * cannot be unhidden or enabled from phone Settings.
      */
     fun setApplicationHidden(context: Context, packageName: String, hidden: Boolean): Result<Boolean> {
         val status = getBridgeStatus(context)
-        return runCatching {
+        val res = runCatching {
             when (status.activeBridge) {
                 BridgeType.DEVICE_OWNER -> {
                     val dpm = context.getSystemService(DevicePolicyManager::class.java)!!
                     val dar = BrikAdminReceiver.getComponentName(context)
-                    dpm.setApplicationHidden(dar, packageName, hidden)
+                    if (hidden) {
+                        dpm.setPackagesSuspended(dar, arrayOf(packageName), true)
+                        dpm.setApplicationHidden(dar, packageName, true)
+                    } else {
+                        val unhideSuccess = dpm.setApplicationHidden(dar, packageName, false)
+                        dpm.setPackagesSuspended(dar, arrayOf(packageName), false)
+                        unhideSuccess
+                    }
                 }
                 BridgeType.DHIZUKU -> {
                     val dpm = getDhizukuDpm(context)
                     val dar = Dhizuku.getOwnerComponent()
-                    dpm.setApplicationHidden(dar, packageName, hidden)
+                    if (hidden) {
+                        dpm.setPackagesSuspended(dar, arrayOf(packageName), true)
+                        dpm.setApplicationHidden(dar, packageName, true)
+                    } else {
+                        val unhideSuccess = dpm.setApplicationHidden(dar, packageName, false)
+                        dpm.setPackagesSuspended(dar, arrayOf(packageName), false)
+                        unhideSuccess
+                    }
                 }
                 BridgeType.SHIZUKU -> {
                     val action = if (hidden) "hide" else "unhide"
-                    executeShellCommand("pm $action $packageName")
+                    val suspAction = if (hidden) "suspend" else "unsuspend"
+                    if (hidden) {
+                        executeShellCommand("pm $suspAction $packageName")
+                        executeShellCommand("pm $action $packageName")
+                    } else {
+                        executeShellCommand("pm $action $packageName")
+                        executeShellCommand("pm $suspAction $packageName")
+                    }
+                    true
                 }
                 BridgeType.ROOT -> {
                     val action = if (hidden) "hide" else "unhide"
-                    Shell.cmd("pm $action $packageName").exec().isSuccess
+                    val suspAction = if (hidden) "suspend" else "unsuspend"
+                    if (hidden) {
+                        Shell.cmd("pm $suspAction $packageName").exec()
+                        Shell.cmd("pm $action $packageName").exec().isSuccess
+                    } else {
+                        Shell.cmd("pm $action $packageName").exec()
+                        Shell.cmd("pm $suspAction $packageName").exec().isSuccess
+                    }
                 }
                 BridgeType.NONE -> {
                     throw IllegalStateException("No privileged bridge active. Enable Device Owner, Dhizuku, Shizuku, or Root.")
                 }
             }
         }
+        if (res.isSuccess) {
+            suspendPackages(context, listOf(packageName), hidden)
+            setUninstallBlocked(context, listOf(packageName), hidden)
+        }
+        return res
     }
 
     /**
@@ -273,6 +309,10 @@ object PolicyBridgeManager {
         for (pkg in packageNames) {
             val res = setApplicationHidden(context, pkg, hidden)
             if (res.isFailure) return res
+        }
+        if (!hidden) {
+            suspendPackages(context, packageNames, false)
+            setUninstallBlocked(context, packageNames, false)
         }
         return Result.success(true)
     }

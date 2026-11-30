@@ -239,26 +239,48 @@ class TimeBlockRepository(private val context: Context) {
         onResult(true, null)
     }
 
-    fun saveRoutine(routine: AutomatedRoutine): AutomatedRoutine {
-        val existingIndex = _routines.value.indexOfFirst { it.id == routine.id }
-        val updated = if (existingIndex >= 0) {
-            _routines.value.toMutableList().apply { set(existingIndex, routine) }
+    fun isRoutineWithinTime(routine: AutomatedRoutine, calendar: Calendar = Calendar.getInstance()): Boolean {
+        val currentDay = calendar.get(Calendar.DAY_OF_WEEK)
+        if (!routine.daysOfWeek.contains(currentDay)) return false
+
+        val currentHour = calendar.get(Calendar.HOUR_OF_DAY)
+        val currentMinute = calendar.get(Calendar.MINUTE)
+        val currentDayMinutes = currentHour * 60 + currentMinute
+
+        val startMins = routine.startHour * 60 + routine.startMinute
+        val endMins = routine.endHour * 60 + routine.endMinute
+        return if (startMins <= endMins) {
+            currentDayMinutes in startMins until endMins
         } else {
-            _routines.value + routine
+            currentDayMinutes >= startMins || currentDayMinutes < endMins
+        }
+    }
+
+    fun saveRoutine(routine: AutomatedRoutine): AutomatedRoutine {
+        val sanitizedRoutine = if (routine.isEnabled || !isRoutineWithinTime(routine)) {
+            routine.copy(pausedAtMillis = null)
+        } else {
+            routine
+        }
+        val existingIndex = _routines.value.indexOfFirst { it.id == sanitizedRoutine.id }
+        val updated = if (existingIndex >= 0) {
+            _routines.value.toMutableList().apply { set(existingIndex, sanitizedRoutine) }
+        } else {
+            _routines.value + sanitizedRoutine
         }
         persistRoutines(updated)
         syncActiveBlocks(context)
-        if (!routine.keySecret.isNullOrBlank()) {
+        if (!sanitizedRoutine.keySecret.isNullOrBlank()) {
             keyRepository.setSystemSecurityKey(
-                id = "routine_${routine.id}",
-                name = "Routine: ${routine.name}",
-                keyType = routine.keyType,
-                secret = routine.keySecret
+                id = "routine_${sanitizedRoutine.id}",
+                name = "Routine: ${sanitizedRoutine.name}",
+                keyType = sanitizedRoutine.keyType,
+                secret = sanitizedRoutine.keySecret
             )
         } else {
-            keyRepository.removeSystemSecurityKey("routine_${routine.id}")
+            keyRepository.removeSystemSecurityKey("routine_${sanitizedRoutine.id}")
         }
-        return routine
+        return sanitizedRoutine
     }
 
     fun deleteRoutine(id: String, secretProvided: String?, onResult: (Boolean, String?) -> Unit) {
@@ -282,7 +304,18 @@ class TimeBlockRepository(private val context: Context) {
             return onResult(false, "Key required to change routine status.")
         }
 
-        val updated = routine.copy(isEnabled = !routine.isEnabled)
+        val willBeEnabled = !routine.isEnabled
+        val now = System.currentTimeMillis()
+        val pausedAt = if (!willBeEnabled && isRoutineWithinTime(routine)) {
+            now
+        } else {
+            null
+        }
+
+        val updated = routine.copy(
+            isEnabled = willBeEnabled,
+            pausedAtMillis = pausedAt
+        )
         saveRoutine(updated)
         onResult(true, null)
     }
@@ -328,9 +361,31 @@ class TimeBlockRepository(private val context: Context) {
             persistFocusModes(updatedModes)
         }
 
-        // 2. Evaluate Enabled Routines
+        // 2. Evaluate Enabled Routines & Auto-Start Timers
+        val routinesWithTimerProcessed = _routines.value.map { routine ->
+            if (!routine.isEnabled && routine.pausedAtMillis != null) {
+                val withinTime = isRoutineWithinTime(routine, calendar)
+                if (!withinTime) {
+                    // Schedule window ended while paused; clear pause
+                    routine.copy(pausedAtMillis = null)
+                } else if (routine.autoStartTimerMinutes > 0) {
+                    val expireTime = routine.pausedAtMillis + (routine.autoStartTimerMinutes * 60 * 1000L)
+                    if (now >= expireTime) {
+                        // Timer expired while routine schedule is still active -> Auto-start!
+                        routine.copy(isEnabled = true, pausedAtMillis = null)
+                    } else {
+                        routine
+                    }
+                } else {
+                    routine
+                }
+            } else {
+                routine
+            }
+        }
+
         var activeRoutine: AutomatedRoutine? = null
-        val updatedRoutines = _routines.value.map { routine ->
+        val updatedRoutines = routinesWithTimerProcessed.map { routine ->
             if (routine.isEnabled && routine.daysOfWeek.contains(currentDay)) {
                 val startMins = routine.startHour * 60 + routine.startMinute
                 val endMins = routine.endHour * 60 + routine.endMinute
@@ -374,7 +429,11 @@ class TimeBlockRepository(private val context: Context) {
 
         // From manual active locks
         keyRepository.activeLocks.value.forEach { lock ->
-            packagesToSuspend.addAll(lock.packageNames)
+            if (lock.actionType == com.hotaro.brik.data.model.BagAction.HIDE) {
+                packagesToHide.addAll(lock.packageNames)
+            } else {
+                packagesToSuspend.addAll(lock.packageNames)
+            }
         }
 
         // From active Focus Mode
@@ -411,10 +470,14 @@ class TimeBlockRepository(private val context: Context) {
             .filter { it.isRestricted || it.dailyLimitMinutes == 0 }
             .map { it.packageName }
             .toSet()
+        val appLimitHidden = AppLimitRepository(context).limits.value.values
+            .filter { (it.isRestricted || it.dailyLimitMinutes == 0) && it.blockMode == "hide" }
+            .map { it.packageName }
+        packagesToHide.addAll(appLimitHidden)
         val manualLockedPackages = keyRepository.activeLocks.value.flatMap { it.packageNames }.toSet()
         val allKnownPackages = allBags.flatMap { it.packageNames }.toSet() + packagesToSuspend + packagesToHide
         val packagesToUnhide = allKnownPackages - packagesToHide
-        val packagesToUnsuspend = allKnownPackages - packagesToSuspend - appLimitRestricted - manualLockedPackages
+        val packagesToUnsuspend = allKnownPackages - packagesToSuspend - packagesToHide - appLimitRestricted - manualLockedPackages
 
         val suspendList = packagesToSuspend.toList()
         val unsuspendList = packagesToUnsuspend.toList()
@@ -425,14 +488,15 @@ class TimeBlockRepository(private val context: Context) {
             if (hideList.isNotEmpty()) {
                 PolicyBridgeManager.setPackagesHidden(appCtx, hideList, true)
             }
-            if (unhideList.isNotEmpty()) {
-                PolicyBridgeManager.setPackagesHidden(appCtx, unhideList, false)
-            }
             if (suspendList.isNotEmpty()) {
                 PolicyBridgeManager.suspendPackages(appCtx, suspendList, true)
                 PolicyBridgeManager.setUninstallBlocked(appCtx, suspendList, true)
             }
+            if (unhideList.isNotEmpty()) {
+                PolicyBridgeManager.setPackagesHidden(appCtx, unhideList, false)
+            }
             if (unsuspendList.isNotEmpty()) {
+                kotlinx.coroutines.delay(100L)
                 PolicyBridgeManager.suspendPackages(appCtx, unsuspendList, false)
                 PolicyBridgeManager.setUninstallBlocked(appCtx, unsuspendList, false)
             }
@@ -501,6 +565,65 @@ class TimeBlockRepository(private val context: Context) {
         scheduleNextAlarm(context)
     }
 
+    /**
+     * Re-enforces hiding on all packages that should be hidden (from active bags, routines, focus modes, limits).
+     * Also auto-starts any paused routines whose autoStartOnScreenLock is true if the routine schedule is currently active.
+     * Called whenever screen turns off / locks, so if an app was unhidden in phone Settings, it is immediately re-hidden.
+     */
+    fun reEnforceLockedAndHiddenApps(context: Context) {
+        val appCtx = context.applicationContext
+        kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO).launch {
+            try {
+                // Check if any paused routine should auto-start on screen lock
+                val nowCal = Calendar.getInstance()
+                val updatedRoutines = _routines.value.map { routine ->
+                    if (!routine.isEnabled && routine.autoStartOnScreenLock && routine.pausedAtMillis != null) {
+                        if (isRoutineWithinTime(routine, nowCal)) {
+                            routine.copy(isEnabled = true, pausedAtMillis = null)
+                        } else {
+                            routine.copy(pausedAtMillis = null)
+                        }
+                    } else {
+                        routine
+                    }
+                }
+                if (updatedRoutines != _routines.value) {
+                    persistRoutines(updatedRoutines)
+                }
+
+                val keyRepo = keyRepository
+                val hiddenFromBags = keyRepo.activeLocks.value
+                    .filter { it.actionType == com.hotaro.brik.data.model.BagAction.HIDE }
+                    .flatMap { it.packageNames }
+
+                val appLimitHidden = AppLimitRepository(appCtx).limits.value.values
+                    .filter { (it.isRestricted || it.dailyLimitMinutes == 0) && it.blockMode == "hide" }
+                    .map { it.packageName }
+
+                val routineOrFocusHidden = mutableSetOf<String>()
+                _focusModes.value.find { it.isRunning }?.let { mode ->
+                    if (mode.hideAppsInsteadOfSuspend) {
+                        routineOrFocusHidden.addAll(resolvePackages(mode.targetBagIds, mode.targetPackageNames))
+                    }
+                }
+                _routines.value.find { it.isActiveNow }?.let { routine ->
+                    if (routine.hideAppsInsteadOfSuspend) {
+                        routineOrFocusHidden.addAll(resolvePackages(routine.targetBagIds, routine.targetPackageNames))
+                    }
+                }
+
+                val allToHide = (hiddenFromBags + appLimitHidden + routineOrFocusHidden).distinct()
+                if (allToHide.isNotEmpty()) {
+                    PolicyBridgeManager.setPackagesHidden(appCtx, allToHide, true)
+                }
+
+                syncActiveBlocks(appCtx)
+            } catch (e: Throwable) {
+                e.printStackTrace()
+            }
+        }
+    }
+
     private fun resolvePackages(bagIds: List<String>, explicitPackages: List<String>): List<String> {
         val bagPackages = bagRepository.bags.value
             .filter { bagIds.contains(it.id) }
@@ -520,6 +643,15 @@ class TimeBlockRepository(private val context: Context) {
             val end = it.sessionEndsAt ?: return@forEach
             val currentMin = nearestTime
             if (currentMin == null || end < currentMin) nearestTime = end
+        }
+
+        // 1.5. Paused Routine Auto-Start Timer Expirations
+        _routines.value.filter { !it.isEnabled && it.pausedAtMillis != null && it.autoStartTimerMinutes > 0 }.forEach { routine ->
+            val pausedAt = routine.pausedAtMillis ?: return@forEach
+            val expireTime = pausedAt + (routine.autoStartTimerMinutes * 60 * 1000L)
+            if (expireTime > now && (nearestTime == null || expireTime < nearestTime!!)) {
+                nearestTime = expireTime
+            }
         }
 
         // 2. Routine start / end / break transitions within next 7 days

@@ -63,6 +63,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import com.hotaro.brik.ui.component.BrikSwitch
@@ -88,6 +90,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.math.roundToInt
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -540,13 +543,18 @@ fun RoutinesWindow(
                                 label = "routineChevron_${routine.id}"
                             )
 
+                            val isPaused = !routine.isEnabled && routine.pausedAtMillis != null
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 TomatoSettingsItem(
                                     title = routine.name,
-                                    subtitle = formatRoutineTime(routine.startHour, routine.startMinute, routine.endHour, routine.endMinute) + " • ${routine.daysOfWeek.size} days",
+                                    subtitle = if (isPaused) {
+                                        "Paused • Resumes on lock or timer"
+                                    } else {
+                                        formatRoutineTime(routine.startHour, routine.startMinute, routine.endHour, routine.endMinute) + " • ${routine.daysOfWeek.size} days"
+                                    },
                                     leadingIcon = R.drawable.schedule_fill0,
-                                    iconContainerColor = if (routine.isEnabled) colorScheme.primaryContainer else colorScheme.surfaceContainerHighest,
-                                    iconTint = if (routine.isEnabled) colorScheme.primary else colorScheme.onSurfaceVariant,
+                                    iconContainerColor = if (routine.isEnabled) colorScheme.primaryContainer else if (isPaused) colorScheme.errorContainer else colorScheme.surfaceContainerHighest,
+                                    iconTint = if (routine.isEnabled) colorScheme.primary else if (isPaused) colorScheme.error else colorScheme.onSurfaceVariant,
                                     trailingContent = {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -562,6 +570,19 @@ fun RoutinesWindow(
                                                         fontSize = 9.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = colorScheme.onPrimary,
+                                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                    )
+                                                }
+                                            } else if (isPaused) {
+                                                Surface(
+                                                    shape = CircleShape,
+                                                    color = colorScheme.errorContainer
+                                                ) {
+                                                    Text(
+                                                        text = "PAUSED",
+                                                        fontSize = 9.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = colorScheme.onErrorContainer,
                                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
                                                     )
                                                 }
@@ -1347,6 +1368,8 @@ private fun RoutineDetailWindow(
     var selectedBags by remember(routine.id) { mutableStateOf(routine.targetBagIds.toSet()) }
     var selectedPackages by remember(routine.id) { mutableStateOf(routine.targetPackageNames.toSet()) }
     var hideAppsInsteadOfSuspend by remember(routine.id) { mutableStateOf(routine.hideAppsInsteadOfSuspend) }
+    var autoStartOnScreenLock by remember(routine.id) { mutableStateOf(routine.autoStartOnScreenLock) }
+    var autoStartTimerMinutes by remember(routine.id) { mutableIntStateOf(routine.autoStartTimerMinutes) }
     var showBagsSheet by remember { mutableStateOf(false) }
     var showCustomAppsSheet by remember { mutableStateOf(false) }
 
@@ -1504,7 +1527,9 @@ private fun RoutineDetailWindow(
                                         keyType = selectedKeyType,
                                         keySecret = currentSecret,
                                         savedKeyId = selectedSavedKeyId,
-                                        hideAppsInsteadOfSuspend = hideAppsInsteadOfSuspend
+                                        hideAppsInsteadOfSuspend = hideAppsInsteadOfSuspend,
+                                        autoStartOnScreenLock = autoStartOnScreenLock,
+                                        autoStartTimerMinutes = autoStartTimerMinutes
                                     )
                                     onSave(updated)
                                 },
@@ -2024,7 +2049,121 @@ private fun RoutineDetailWindow(
                         }
                     }
 
-                    // --- SECTION 4: SECURITY & PROTECTION KEY ---
+                    // --- SECTION 4: AUTO-START ON PAUSE ---
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            TomatoSectionHeader(title = "AUTO-START ON PAUSE")
+
+                            // 1. Auto-Start on Screen Lock Toggle (Default: ON)
+                            TomatoSettingsItem(
+                                title = "Auto-Start on Screen Lock",
+                                subtitle = if (autoStartOnScreenLock) "Resumes routine automatically when phone is locked" else "Disabled • Routine remains paused when screen locks",
+                                leadingIcon = R.drawable.screen_lock_portrait_fill0,
+                                iconContainerColor = colorScheme.primaryContainer,
+                                iconTint = colorScheme.onPrimaryContainer,
+                                trailingContent = {
+                                    BrikSwitch(
+                                        checked = autoStartOnScreenLock,
+                                        onCheckedChange = { autoStartOnScreenLock = it }
+                                    )
+                                },
+                                shape = segmentedItemShape(0, 2),
+                                onClick = { autoStartOnScreenLock = !autoStartOnScreenLock }
+                            )
+
+                            // 2. Auto-Start Timer Slider (Default: 0 / Off)
+                            Surface(
+                                color = colorScheme.surfaceContainerHigh,
+                                shape = segmentedItemShape(1, 2),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = colorScheme.primaryContainer,
+                                            modifier = Modifier.size(36.dp)
+                                        ) {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Icon(
+                                                    painter = painterResource(R.drawable.timer_fill0),
+                                                    contentDescription = null,
+                                                    tint = colorScheme.onPrimaryContainer,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
+                                        }
+                                        Spacer(Modifier.width(14.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = "Auto-Start Timer",
+                                                style = typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                                color = colorScheme.onSurface
+                                            )
+                                            Text(
+                                                text = if (autoStartTimerMinutes > 0) {
+                                                    "Resumes after $autoStartTimerMinutes minutes"
+                                                } else {
+                                                    "Off • No auto-resume timer"
+                                                },
+                                                style = typography.bodySmall,
+                                                color = colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = if (autoStartTimerMinutes > 0) colorScheme.primaryContainer else colorScheme.surfaceContainerHighest
+                                        ) {
+                                            Text(
+                                                text = if (autoStartTimerMinutes > 0) "${autoStartTimerMinutes}m" else "Off",
+                                                style = typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                color = if (autoStartTimerMinutes > 0) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            )
+                                        }
+                                    }
+
+                                    Spacer(Modifier.height(10.dp))
+
+                                    Slider(
+                                        value = autoStartTimerMinutes.toFloat(),
+                                        onValueChange = { newVal ->
+                                            autoStartTimerMinutes = ((newVal / 5f).roundToInt() * 5).coerceIn(0, 20)
+                                        },
+                                        valueRange = 0f..20f,
+                                        steps = 3,
+                                        colors = SliderDefaults.colors(
+                                            thumbColor = colorScheme.primary,
+                                            activeTrackColor = colorScheme.primary,
+                                            inactiveTrackColor = colorScheme.surfaceContainerHighest
+                                        ),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        listOf("Off", "5m", "10m", "15m", "20m").forEachIndexed { index, label ->
+                                            val targetMin = index * 5
+                                            Text(
+                                                text = label,
+                                                style = typography.labelSmall.copy(
+                                                    fontWeight = if (autoStartTimerMinutes == targetMin) FontWeight.Bold else FontWeight.Normal
+                                                ),
+                                                color = if (autoStartTimerMinutes == targetMin) colorScheme.primary else colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // --- SECTION 5: SECURITY & PROTECTION KEY ---
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             TomatoSectionHeader(title = "PROTECTION KEY")

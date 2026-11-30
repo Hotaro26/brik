@@ -195,13 +195,19 @@ object AppLimitManager {
     ): Result<Boolean> {
         return if (restrict) {
             if (blockMode == "hide") {
-                PolicyBridgeManager.setApplicationHidden(context, packageName, true)
-            } else {
+                val hideRes = PolicyBridgeManager.setApplicationHidden(context, packageName, true)
                 PolicyBridgeManager.suspendPackages(context, listOf(packageName), true)
+                PolicyBridgeManager.setUninstallBlocked(context, listOf(packageName), true)
+                hideRes
+            } else {
+                val suspendRes = PolicyBridgeManager.suspendPackages(context, listOf(packageName), true)
+                PolicyBridgeManager.setUninstallBlocked(context, listOf(packageName), true)
+                suspendRes
             }
         } else {
             val unhideRes = PolicyBridgeManager.setApplicationHidden(context, packageName, false)
             val unsuspendRes = PolicyBridgeManager.suspendPackages(context, listOf(packageName), false)
+            PolicyBridgeManager.setUninstallBlocked(context, listOf(packageName), false)
             if (unsuspendRes.isSuccess) unsuspendRes else unhideRes
         }
     }

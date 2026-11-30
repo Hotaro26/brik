@@ -17,6 +17,7 @@ import com.hotaro.brik.util.GrayscaleManager
 import com.hotaro.brik.util.SideloadLockManager
 import com.hotaro.brik.util.ZenManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -55,7 +56,9 @@ class KeyViewModel(application: Application) : AndroidViewModel(application) {
             val pkgList = bag.packageNames.toList()
             val actionResult = withContext(Dispatchers.IO) {
                 val res = if (bag.actionType == com.hotaro.brik.data.model.BagAction.HIDE) {
-                    PolicyBridgeManager.setPackagesHidden(context, pkgList, true)
+                    val hideRes = PolicyBridgeManager.setPackagesHidden(context, pkgList, true)
+                    PolicyBridgeManager.suspendPackages(context, pkgList, true)
+                    hideRes
                 } else {
                     PolicyBridgeManager.suspendPackages(context, pkgList, true)
                 }
@@ -97,7 +100,9 @@ class KeyViewModel(application: Application) : AndroidViewModel(application) {
             val pkgList = bag.packageNames.toList()
             val actionResult = withContext(Dispatchers.IO) {
                 val res = if (bag.actionType == com.hotaro.brik.data.model.BagAction.HIDE) {
-                    PolicyBridgeManager.setPackagesHidden(context, pkgList, true)
+                    val hideRes = PolicyBridgeManager.setPackagesHidden(context, pkgList, true)
+                    PolicyBridgeManager.suspendPackages(context, pkgList, true)
+                    hideRes
                 } else {
                     PolicyBridgeManager.suspendPackages(context, pkgList, true)
                 }
@@ -150,9 +155,11 @@ class KeyViewModel(application: Application) : AndroidViewModel(application) {
 
                     if (packagesToRelease.isNotEmpty()) {
                         PolicyBridgeManager.setPackagesHidden(context, packagesToRelease, false)
+                        delay(100L)
                         PolicyBridgeManager.suspendPackages(context, packagesToRelease, false)
                         PolicyBridgeManager.setUninstallBlocked(context, packagesToRelease, false)
                     }
+                    TimeBlockRepository.getInstance(context).syncActiveBlocks(context)
                 }
                 onResult(true, null)
             } else {
@@ -218,9 +225,11 @@ class KeyViewModel(application: Application) : AndroidViewModel(application) {
 
                         if (packagesToRelease.isNotEmpty()) {
                             PolicyBridgeManager.setPackagesHidden(context, packagesToRelease, false)
+                            delay(100L)
                             PolicyBridgeManager.suspendPackages(context, packagesToRelease, false)
                             PolicyBridgeManager.setUninstallBlocked(context, packagesToRelease, false)
                         }
+                        TimeBlockRepository.getInstance(context).syncActiveBlocks(context)
                     }
                 }
             }

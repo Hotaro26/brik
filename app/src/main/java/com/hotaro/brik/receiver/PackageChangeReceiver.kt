@@ -73,10 +73,20 @@ class PackageChangeReceiver : BroadcastReceiver() {
                 CoroutineScope(Dispatchers.IO).launch {
                     try {
                         val keyRepo = KeyRepository(appContext)
-                        val allLocked = keyRepo.activeLocks.value.flatMap { it.packageNames }.distinct()
-                        if (allLocked.isNotEmpty()) {
-                            PolicyBridgeManager.suspendPackages(appContext, allLocked, true)
-                            PolicyBridgeManager.setUninstallBlocked(appContext, allLocked, true)
+                        val hiddenLocked = keyRepo.activeLocks.value
+                            .filter { it.actionType == com.hotaro.brik.data.model.BagAction.HIDE }
+                            .flatMap { it.packageNames }
+                            .distinct()
+                        val suspendOnlyLocked = keyRepo.activeLocks.value
+                            .filter { it.actionType != com.hotaro.brik.data.model.BagAction.HIDE }
+                            .flatMap { it.packageNames }
+                            .distinct()
+                        if (hiddenLocked.isNotEmpty()) {
+                            PolicyBridgeManager.setPackagesHidden(appContext, hiddenLocked, true)
+                        }
+                        if (suspendOnlyLocked.isNotEmpty()) {
+                            PolicyBridgeManager.suspendPackages(appContext, suspendOnlyLocked, true)
+                            PolicyBridgeManager.setUninstallBlocked(appContext, suspendOnlyLocked, true)
                         }
                         TimeBlockRepository(appContext).syncActiveBlocks(appContext)
                         com.hotaro.brik.util.SideloadLockManager.init(appContext)

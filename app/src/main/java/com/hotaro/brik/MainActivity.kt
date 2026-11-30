@@ -241,10 +241,20 @@ fun BrikMainScreen() {
     androidx.compose.runtime.LaunchedEffect(Unit) {
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             val keyRepo = com.hotaro.brik.data.repository.KeyRepository(context)
-            val lockedPackages = keyRepo.activeLocks.value.flatMap { it.packageNames }.distinct()
-            if (lockedPackages.isNotEmpty()) {
-                com.hotaro.brik.policy.PolicyBridgeManager.suspendPackages(context, lockedPackages, true)
-                com.hotaro.brik.policy.PolicyBridgeManager.setUninstallBlocked(context, lockedPackages, true)
+            val hiddenPackages = keyRepo.activeLocks.value
+                .filter { it.actionType == com.hotaro.brik.data.model.BagAction.HIDE }
+                .flatMap { it.packageNames }
+                .distinct()
+            val suspendOnlyPackages = keyRepo.activeLocks.value
+                .filter { it.actionType != com.hotaro.brik.data.model.BagAction.HIDE }
+                .flatMap { it.packageNames }
+                .distinct()
+            if (hiddenPackages.isNotEmpty()) {
+                com.hotaro.brik.policy.PolicyBridgeManager.setPackagesHidden(context, hiddenPackages, true)
+            }
+            if (suspendOnlyPackages.isNotEmpty()) {
+                com.hotaro.brik.policy.PolicyBridgeManager.suspendPackages(context, suspendOnlyPackages, true)
+                com.hotaro.brik.policy.PolicyBridgeManager.setUninstallBlocked(context, suspendOnlyPackages, true)
             }
             com.hotaro.brik.data.repository.TimeBlockRepository(context).syncActiveBlocks(context)
         }

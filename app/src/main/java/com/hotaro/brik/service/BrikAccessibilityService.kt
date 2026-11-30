@@ -2,9 +2,11 @@ package com.hotaro.brik.service
 
 import android.accessibilityservice.AccessibilityService
 import android.app.Notification
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -21,6 +23,15 @@ import com.topjohnwu.superuser.Shell
 class BrikAccessibilityService : AccessibilityService() {
 
     private var isCallInProgress = false
+    private var lastForegroundPackage: String? = null
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SCREEN_OFF) {
+                com.hotaro.brik.data.repository.TimeBlockRepository.getInstance(applicationContext).reEnforceLockedAndHiddenApps(applicationContext)
+            }
+        }
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
@@ -38,6 +49,12 @@ class BrikAccessibilityService : AccessibilityService() {
             }
             GrayscaleManager.onForegroundAppChanged(applicationContext, packageName)
             com.hotaro.brik.util.AppLimitManager.checkAndEnforceLimits(applicationContext)
+
+            // When user navigates away from Phone Settings (e.g. back to home or another app), re-enforce hidden apps
+            if (lastForegroundPackage == "com.android.settings" && packageName != "com.android.settings") {
+                com.hotaro.brik.data.repository.TimeBlockRepository.getInstance(applicationContext).reEnforceLockedAndHiddenApps(applicationContext)
+            }
+            lastForegroundPackage = packageName
         }
     }
 
@@ -78,6 +95,16 @@ class BrikAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         GrayscaleManager.evaluateAndApplyGrayscale(applicationContext)
         registerCallStateListener()
+        try {
+            registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        } catch (_: Exception) {}
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        try {
+            unregisterReceiver(screenReceiver)
+        } catch (_: Exception) {}
     }
 
     private fun registerCallStateListener() {
