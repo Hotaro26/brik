@@ -135,30 +135,42 @@ object PolicyBridgeManager {
      */
     fun suspendPackages(context: Context, packages: List<String>, suspend: Boolean): Result<Boolean> {
         val status = getBridgeStatus(context)
+        val pm = context.packageManager
+        val installed = packages.filter { pkg ->
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getPackageInfo(pkg, 0)
+                }
+            }.isSuccess
+        }
+        if (installed.isEmpty()) return Result.success(true)
         return runCatching {
             when (status.activeBridge) {
                 BridgeType.DEVICE_OWNER -> {
                     val dpm = context.getSystemService(DevicePolicyManager::class.java)!!
                     val dar = BrikAdminReceiver.getComponentName(context)
-                    val failed = dpm.setPackagesSuspended(dar, packages.toTypedArray(), suspend)
+                    val failed = dpm.setPackagesSuspended(dar, installed.toTypedArray(), suspend)
                     failed.isEmpty()
                 }
                 BridgeType.DHIZUKU -> {
                     val dpm = getDhizukuDpm(context)
                     val dar = Dhizuku.getOwnerComponent()
-                    val failed = dpm.setPackagesSuspended(dar, packages.toTypedArray(), suspend)
+                    val failed = dpm.setPackagesSuspended(dar, installed.toTypedArray(), suspend)
                     failed.isEmpty()
                 }
                 BridgeType.SHIZUKU -> {
                     // Shizuku bridge active: root fallback or inform user to activate Device Owner via Shizuku
-                    for (pkg in packages) {
+                    for (pkg in installed) {
                         val cmd = if (suspend) "pm suspend $pkg" else "pm unsuspend $pkg"
                         executeShellCommand(cmd)
                     }
                     true
                 }
                 BridgeType.ROOT -> {
-                    for (pkg in packages) {
+                    for (pkg in installed) {
                         val action = if (suspend) "suspend" else "unsuspend"
                         Shell.cmd("pm $action $pkg").exec()
                     }
@@ -247,11 +259,19 @@ object PolicyBridgeManager {
                     val dpm = context.getSystemService(DevicePolicyManager::class.java)!!
                     val dar = BrikAdminReceiver.getComponentName(context)
                     if (hidden) {
-                        dpm.setPackagesSuspended(dar, arrayOf(packageName), true)
+                        try {
+                            dpm.setPackagesSuspended(dar, arrayOf(packageName), true)
+                        } catch (e: Throwable) {
+                            e.printStackTrace()
+                        }
                         dpm.setApplicationHidden(dar, packageName, true)
                     } else {
                         val unhideSuccess = dpm.setApplicationHidden(dar, packageName, false)
-                        dpm.setPackagesSuspended(dar, arrayOf(packageName), false)
+                        try {
+                            dpm.setPackagesSuspended(dar, arrayOf(packageName), false)
+                        } catch (e: Throwable) {
+                            e.printStackTrace()
+                        }
                         unhideSuccess
                     }
                 }
@@ -259,11 +279,19 @@ object PolicyBridgeManager {
                     val dpm = getDhizukuDpm(context)
                     val dar = Dhizuku.getOwnerComponent()
                     if (hidden) {
-                        dpm.setPackagesSuspended(dar, arrayOf(packageName), true)
+                        try {
+                            dpm.setPackagesSuspended(dar, arrayOf(packageName), true)
+                        } catch (e: Throwable) {
+                            e.printStackTrace()
+                        }
                         dpm.setApplicationHidden(dar, packageName, true)
                     } else {
                         val unhideSuccess = dpm.setApplicationHidden(dar, packageName, false)
-                        dpm.setPackagesSuspended(dar, arrayOf(packageName), false)
+                        try {
+                            dpm.setPackagesSuspended(dar, arrayOf(packageName), false)
+                        } catch (e: Throwable) {
+                            e.printStackTrace()
+                        }
                         unhideSuccess
                     }
                 }
@@ -296,7 +324,6 @@ object PolicyBridgeManager {
             }
         }
         if (res.isSuccess) {
-            suspendPackages(context, listOf(packageName), hidden)
             setUninstallBlocked(context, listOf(packageName), hidden)
         }
         return res
@@ -306,13 +333,27 @@ object PolicyBridgeManager {
      * App Hiding: hide or unhide a list of packages.
      */
     fun setPackagesHidden(context: Context, packageNames: List<String>, hidden: Boolean): Result<Boolean> {
-        for (pkg in packageNames) {
-            val res = setApplicationHidden(context, pkg, hidden)
-            if (res.isFailure) return res
+        val pm = context.packageManager
+        val installed = packageNames.filter { pkg ->
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    pm.getPackageInfo(pkg, PackageManager.PackageInfoFlags.of(0))
+                } else {
+                    @Suppress("DEPRECATION")
+                    pm.getPackageInfo(pkg, 0)
+                }
+            }.isSuccess
         }
-        if (!hidden) {
-            suspendPackages(context, packageNames, false)
-            setUninstallBlocked(context, packageNames, false)
+        for (pkg in installed) {
+            try {
+                setApplicationHidden(context, pkg, hidden)
+            } catch (e: Throwable) {
+                e.printStackTrace()
+            }
+        }
+        if (!hidden && installed.isNotEmpty()) {
+            suspendPackages(context, installed, false)
+            setUninstallBlocked(context, installed, false)
         }
         return Result.success(true)
     }

@@ -437,12 +437,25 @@ class TimeBlockRepository(private val context: Context) {
         }
 
         // From active Focus Mode
+        val allBags = bagRepository.bags.value
+        val bagsById = allBags.associateBy { it.id }
+
         activeFocusMode?.let { mode ->
-            val resolved = resolvePackages(mode.targetBagIds, mode.targetPackageNames)
+            val explicitPackages = mode.targetPackageNames
             if (mode.hideAppsInsteadOfSuspend) {
-                packagesToHide.addAll(resolved)
+                packagesToHide.addAll(resolvePackages(mode.targetBagIds, explicitPackages))
             } else {
-                packagesToSuspend.addAll(resolved)
+                mode.targetBagIds.forEach { bagId ->
+                    val bag = bagsById[bagId]
+                    if (bag != null) {
+                        if (bag.actionType == com.hotaro.brik.data.model.BagAction.HIDE) {
+                            packagesToHide.addAll(bag.packageNames)
+                        } else {
+                            packagesToSuspend.addAll(bag.packageNames)
+                        }
+                    }
+                }
+                packagesToSuspend.addAll(explicitPackages)
             }
             if (mode.enableDnsBlocking) {
                 needDnsBlocking = true
@@ -450,13 +463,24 @@ class TimeBlockRepository(private val context: Context) {
             }
         }
 
-        // From active Routine
-        activeRoutine?.let { routine ->
-            val resolved = resolvePackages(routine.targetBagIds, routine.targetPackageNames)
+        // From active Routines (evaluate all active routines)
+        val activeRoutines = updatedRoutines.filter { it.isActiveNow }
+        activeRoutines.forEach { routine ->
+            val explicitPackages = routine.targetPackageNames
             if (routine.hideAppsInsteadOfSuspend) {
-                packagesToHide.addAll(resolved)
+                packagesToHide.addAll(resolvePackages(routine.targetBagIds, explicitPackages))
             } else {
-                packagesToSuspend.addAll(resolved)
+                routine.targetBagIds.forEach { bagId ->
+                    val bag = bagsById[bagId]
+                    if (bag != null) {
+                        if (bag.actionType == com.hotaro.brik.data.model.BagAction.HIDE) {
+                            packagesToHide.addAll(bag.packageNames)
+                        } else {
+                            packagesToSuspend.addAll(bag.packageNames)
+                        }
+                    }
+                }
+                packagesToSuspend.addAll(explicitPackages)
             }
             if (routine.enableDnsBlocking) {
                 needDnsBlocking = true
@@ -465,7 +489,6 @@ class TimeBlockRepository(private val context: Context) {
         }
 
         // 4. Enforce app suspension and hiding via PolicyBridgeManager
-        val allBags = bagRepository.bags.value
         val appLimitRestricted = AppLimitRepository(context).limits.value.values
             .filter { it.isRestricted || it.dailyLimitMinutes == 0 }
             .map { it.packageName }
@@ -475,7 +498,9 @@ class TimeBlockRepository(private val context: Context) {
             .map { it.packageName }
         packagesToHide.addAll(appLimitHidden)
         val manualLockedPackages = keyRepository.activeLocks.value.flatMap { it.packageNames }.toSet()
-        val allKnownPackages = allBags.flatMap { it.packageNames }.toSet() + packagesToSuspend + packagesToHide
+        val allRoutinePackages = _routines.value.flatMap { resolvePackages(it.targetBagIds, it.targetPackageNames) }
+        val allFocusPackages = _focusModes.value.flatMap { resolvePackages(it.targetBagIds, it.targetPackageNames) }
+        val allKnownPackages = (allBags.flatMap { it.packageNames } + allRoutinePackages + allFocusPackages + packagesToSuspend + packagesToHide).toSet()
         val packagesToUnhide = allKnownPackages - packagesToHide
         val packagesToUnsuspend = allKnownPackages - packagesToSuspend - packagesToHide - appLimitRestricted - manualLockedPackages
 
@@ -591,6 +616,9 @@ class TimeBlockRepository(private val context: Context) {
                     persistRoutines(updatedRoutines)
                 }
 
+                val allBags = bagRepository.bags.value
+                val bagsById = allBags.associateBy { it.id }
+
                 val keyRepo = keyRepository
                 val hiddenFromBags = keyRepo.activeLocks.value
                     .filter { it.actionType == com.hotaro.brik.data.model.BagAction.HIDE }
@@ -601,14 +629,29 @@ class TimeBlockRepository(private val context: Context) {
                     .map { it.packageName }
 
                 val routineOrFocusHidden = mutableSetOf<String>()
-                _focusModes.value.find { it.isRunning }?.let { mode ->
+                _focusModes.value.filter { it.isRunning }.forEach { mode ->
                     if (mode.hideAppsInsteadOfSuspend) {
                         routineOrFocusHidden.addAll(resolvePackages(mode.targetBagIds, mode.targetPackageNames))
+                    } else {
+                        mode.targetBagIds.forEach { bagId ->
+                            val bag = bagsById[bagId]
+                            if (bag?.actionType == com.hotaro.brik.data.model.BagAction.HIDE) {
+                                routineOrFocusHidden.addAll(bag.packageNames)
+                            }
+                        }
                     }
                 }
-                _routines.value.find { it.isActiveNow }?.let { routine ->
+
+                _routines.value.filter { it.isEnabled && isRoutineWithinTime(it, nowCal) }.forEach { routine ->
                     if (routine.hideAppsInsteadOfSuspend) {
                         routineOrFocusHidden.addAll(resolvePackages(routine.targetBagIds, routine.targetPackageNames))
+                    } else {
+                        routine.targetBagIds.forEach { bagId ->
+                            val bag = bagsById[bagId]
+                            if (bag?.actionType == com.hotaro.brik.data.model.BagAction.HIDE) {
+                                routineOrFocusHidden.addAll(bag.packageNames)
+                            }
+                        }
                     }
                 }
 
