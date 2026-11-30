@@ -550,18 +550,14 @@
 
             <m3e-accordion>
               <m3e-expansion-panel>
-                <m3e-expansion-header>
-                  <strong>Why did ADB fail with "accounts already exist"?</strong>
-                </m3e-expansion-header>
+                <span slot="header" class="faq-question">Why did ADB fail with "accounts already exist"?</span>
                 <div style="padding: 1rem 0; line-height: 1.6; color: var(--md-sys-color-on-surface-variant);">
                   Android prohibits setting a Device Owner if user accounts (Google, WhatsApp, Work profile) exist on the device. Temporarily remove the accounts in <em>Settings &gt; Accounts</em>, run the ADB command, and re-add your accounts immediately after.
                 </div>
               </m3e-expansion-panel>
 
               <m3e-expansion-panel>
-                <m3e-expansion-header>
-                  <strong>How do I cleanly uninstall Brik or remove Device Owner?</strong>
-                </m3e-expansion-header>
+                <span slot="header" class="faq-question">How do I cleanly uninstall Brik or remove Device Owner?</span>
                 <div style="padding: 1rem 0; line-height: 1.6; color: var(--md-sys-color-on-surface-variant);">
                   Open Brik &gt; <em>Tools</em> &gt; <em>Security</em> and tap <strong>De-provision Device Owner</strong> by verifying your security key. Alternatively, run via ADB:<br />
                   <code>adb shell dpm remove-active-admin com.hotaro.brik/.receiver.BrikDeviceAdminReceiver</code>
@@ -569,18 +565,14 @@
               </m3e-expansion-panel>
 
               <m3e-expansion-panel>
-                <m3e-expansion-header>
-                  <strong>Why did unhidden apps stay greyed out on some launchers?</strong>
-                </m3e-expansion-header>
+                <span slot="header" class="faq-question">Why did unhidden apps stay greyed out on some launchers?</span>
                 <div style="padding: 1rem 0; line-height: 1.6; color: var(--md-sys-color-on-surface-variant);">
                   In v2.2.6, Brik introduced an automatic unhide-to-hide state cycle upon screen lock. This forces <code>PackageManagerService</code> to broadcast package removal events to OEM launchers (MIUI, HyperOS, OneUI), completely dropping greyed-out icons.
                 </div>
               </m3e-expansion-panel>
 
               <m3e-expansion-panel>
-                <m3e-expansion-header>
-                  <strong>What is the difference between FOSS and Full variants?</strong>
-                </m3e-expansion-header>
+                <span slot="header" class="faq-question">What is the difference between FOSS and Full variants?</span>
                 <div style="padding: 1rem 0; line-height: 1.6; color: var(--md-sys-color-on-surface-variant);">
                   The <strong>FOSS</strong> variant uses the open-source ZXing barcode engine and contains zero proprietary dependencies (100% compliant with F-Droid). The <strong>Full</strong> variant includes Google ML Kit Barcode Scanning for ultra-fast, high-framerate QR detection.
                 </div>

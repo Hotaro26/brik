@@ -709,6 +709,14 @@ section.doc-section p {
   margin-bottom: 1.25rem;
 }
 
+.faq-question {
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface, #ffffff);
+  line-height: 1.4;
+  display: block;
+}
+
 /* Responsive adjustments */
 @media (max-width: 1200px) {
   .doc-layout {
