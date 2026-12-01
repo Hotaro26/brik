@@ -1,0 +1,4 @@
+- Added Bag Edit Lock toggle to protect bag apps and Suspend/Hide mode even when idle, registered in Active Keys
+- Added drag-to-reorder and tap-to-reorder for permitted app pills in Kiosk/Lockdown configure screen
+- Upgraded Keys & Analytics floating Add button to a smooth-cornered collapsible Extended FAB
+- Added Material 3 Expressive documentation website with dynamic release & version sync
