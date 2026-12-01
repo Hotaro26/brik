@@ -199,6 +199,13 @@ class KeyViewModel(application: Application) : AndroidViewModel(application) {
                 lock.id == "app_manager_security_key" -> {
                     com.hotaro.brik.util.AppLimitManager.clearSecurityKey(context)
                 }
+                lock.id.startsWith("bag_edit_") -> {
+                    val bagId = lock.id.removePrefix("bag_edit_")
+                    val bagRepo = com.hotaro.brik.data.repository.BagRepository(context)
+                    bagRepo.bags.value.find { it.id == bagId }?.let { b ->
+                        bagRepo.updateBag(b.copy(isEditLocked = false, editLockKeyType = null))
+                    }
+                }
                 lock.id.startsWith("focus_mode_") -> {
                     val modeId = lock.id.removePrefix("focus_mode_")
                     TimeBlockRepository(context).clearFocusModeKey(modeId)
@@ -239,6 +246,14 @@ class KeyViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setSystemSecurityKey(id: String, name: String, keyType: KeyType, secret: String): BagLock {
         return repository.setSystemSecurityKey(id, name, keyType, secret)
+    }
+
+    fun removeSystemSecurityKey(id: String) {
+        repository.removeSystemSecurityKey(id)
+    }
+
+    fun getSystemSecurityKey(id: String): BagLock? {
+        return repository.getSystemSecurityKey(id)
     }
 
     fun verifySystemSecurityKey(id: String, inputSecret: String): Boolean {

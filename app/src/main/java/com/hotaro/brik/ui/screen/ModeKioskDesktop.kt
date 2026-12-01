@@ -197,7 +197,8 @@ fun ModeKioskDesktop(
 
     val launcherApps = remember(context) { loadLauncherApps(pm, context.packageName) }
     val permittedApps = remember(mode.kioskAllowedPackages, launcherApps) {
-        launcherApps.filter { mode.kioskAllowedPackages.contains(it.packageName) }
+        val byPkg = launcherApps.associateBy { it.packageName }
+        mode.kioskAllowedPackages.mapNotNull { byPkg[it] }
     }
 
     val isDark = colorScheme.surface.luminance() < 0.5f

@@ -15,5 +15,7 @@ data class AppBag(
     val packageNames: Set<String>,
     val createdAt: Long = System.currentTimeMillis(),
     val actionType: BagAction = BagAction.SUSPEND,
-    val useCommonKey: Boolean? = null
+    val useCommonKey: Boolean? = null,
+    val isEditLocked: Boolean = false,
+    val editLockKeyType: KeyType? = null
 )

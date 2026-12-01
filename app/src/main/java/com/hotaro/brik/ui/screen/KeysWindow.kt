@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -42,8 +43,9 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FloatingActionButton
+import com.hotaro.brik.ui.component.rememberFloatingActionButtonExpanded
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -157,6 +159,8 @@ fun KeysWindow(
     var showCustomQrScanner by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
     var isActiveKeysExpanded by remember { mutableStateOf(true) }
+    val listState = rememberLazyListState()
+    val isFabExpanded by rememberFloatingActionButtonExpanded(listState)
 
     RoundedPullRefreshPage(
         isRefreshing = isRefreshing,
@@ -183,20 +187,30 @@ fun KeysWindow(
             }
         },
         floatingActionButton = {
-            FloatingActionButton(
+            ExtendedFloatingActionButton(
                 onClick = {
                     prefilledTokenForAdd = null
                     showAddSavedKeyDialog = true
                 },
+                expanded = isFabExpanded,
+                icon = {
+                    Icon(
+                        painter = painterResource(R.drawable.add_fill0),
+                        contentDescription = "Add Saved Key",
+                        modifier = Modifier.size(22.dp)
+                    )
+                },
+                text = {
+                    Text(
+                        text = "Add",
+                        fontWeight = FontWeight.Bold,
+                        style = typography.labelLarge
+                    )
+                },
                 containerColor = colorScheme.primary,
                 contentColor = colorScheme.onPrimary,
-                shape = CircleShape
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.add_fill0),
-                    contentDescription = "Add Saved Key"
-                )
-            }
+                shape = RoundedCornerShape(16.dp)
+            )
         },
         topBar = {
             TopAppBar(
@@ -270,6 +284,7 @@ fun KeysWindow(
         }
     ) { innerPadding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 20.dp),
@@ -561,6 +576,7 @@ fun KeysWindow(
                                             lock.id == "grayscale_security_key" -> R.drawable.contrast_fill0
                                             lock.id == "zen_security_key" -> R.drawable.self_improvement_fill0
                                             lock.id == "app_manager_security_key" -> R.drawable.apps_fill0
+                                            lock.id.startsWith("bag_edit_") -> R.drawable.lock_fill0
                                             lock.id.startsWith("focus_mode_") || lock.id.startsWith("routine_") -> R.drawable.schedule_fill0
                                             else -> R.drawable.key_fill0
                                         }
@@ -573,7 +589,9 @@ fun KeysWindow(
                                             "zen_security_key" -> "Zen Mode Security Key • Required to abort running zen session"
                                             "app_manager_security_key" -> "App Manager Guard • Required to change app restrictions or limits"
                                             else -> {
-                                                if (lock.id.startsWith("focus_mode_")) {
+                                                if (lock.id.startsWith("bag_edit_")) {
+                                                    "Bag Edit Lock • Required to edit apps or mode of this bag"
+                                                } else if (lock.id.startsWith("focus_mode_")) {
                                                     "Focus Mode Protection • Key required to abort focus session"
                                                 } else if (lock.id.startsWith("routine_")) {
                                                     "Routine Protection • Key required to modify or toggle routine"

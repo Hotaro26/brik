@@ -17,6 +17,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -76,6 +77,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,9 +85,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInParent
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -93,6 +100,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.google.accompanist.drawablepainter.rememberDrawablePainter
 import com.hotaro.brik.R
@@ -1185,7 +1193,7 @@ private fun ModeDetailWindow(
     var keyVerified by remember { mutableStateOf(false) }
 
     var isKioskMode by remember { mutableStateOf(mode.enableKioskMode) }
-    var kioskPackages by remember { mutableStateOf(mode.kioskAllowedPackages.toSet()) }
+    var kioskPackages by remember { mutableStateOf(mode.kioskAllowedPackages.distinct()) }
     var disableSystemGestures by remember { mutableStateOf(mode.kioskDisableSystemGestures) }
     var enableFloatingControls by remember { mutableStateOf(mode.kioskEnableFloatingControls) }
     var floatingAutoHideSeconds by remember { mutableIntStateOf(mode.kioskFloatingAutoHideSeconds) }
@@ -1800,22 +1808,196 @@ private fun ModeDetailWindow(
                                                 color = colorScheme.outline
                                             )
                                         } else {
+                                            val appsByPkg = remember(installedApps) { installedApps.associateBy { it.packageName } }
+                                            val pillRects = remember { mutableStateMapOf<String, Rect>() }
+                                            var draggingPkg by remember { mutableStateOf<String?>(null) }
+                                            var dragOffset by remember { mutableStateOf(Offset.Zero) }
+                                            var selectedReorderPkg by remember { mutableStateOf<String?>(null) }
+
+                                            Text(
+                                                text = "Hold & drag a pill or tap it to reorder:",
+                                                style = typography.labelSmall,
+                                                color = colorScheme.onSurfaceVariant
+                                            )
+                                            Spacer(Modifier.height(8.dp))
+
                                             FlowRow(
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
-                                                installedApps.filter { kioskPackages.contains(it.packageName) }.forEach { app ->
-                                                    InputChip(
-                                                        selected = true,
-                                                        onClick = { kioskPackages = kioskPackages - app.packageName },
-                                                        label = { Text(app.label) },
-                                                        leadingIcon = {
-                                                            Icon(painter = painterResource(R.drawable.apps_fill0), contentDescription = null, modifier = Modifier.size(14.dp))
+                                                kioskPackages.forEachIndexed { index, pkg ->
+                                                    val app = appsByPkg[pkg]
+                                                    val isDragging = draggingPkg == pkg
+                                                    val isSelectedForReorder = selectedReorderPkg == pkg
+                                                    Surface(
+                                                        shape = CircleShape,
+                                                        color = when {
+                                                            isDragging || isSelectedForReorder -> colorScheme.primaryContainer
+                                                            else -> colorScheme.surfaceContainerLowest
                                                         },
-                                                        trailingIcon = {
-                                                            Icon(painter = painterResource(R.drawable.close_fill0), contentDescription = "Remove", modifier = Modifier.size(14.dp))
+                                                        border = BorderStroke(
+                                                            width = if (isDragging || isSelectedForReorder) 1.5.dp else 1.dp,
+                                                            color = if (isDragging || isSelectedForReorder) colorScheme.primary else colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                                        ),
+                                                        shadowElevation = if (isDragging) 6.dp else 0.dp,
+                                                        modifier = Modifier
+                                                            .zIndex(if (isDragging) 10f else 0f)
+                                                            .onGloballyPositioned { coords ->
+                                                                pillRects[pkg] = coords.boundsInParent()
+                                                            }
+                                                            .graphicsLayer {
+                                                                if (isDragging) {
+                                                                    translationX = dragOffset.x
+                                                                    translationY = dragOffset.y
+                                                                    scaleX = 1.06f
+                                                                    scaleY = 1.06f
+                                                                }
+                                                            }
+                                                            .pointerInput(pkg, kioskPackages.size) {
+                                                                detectDragGesturesAfterLongPress(
+                                                                    onDragStart = {
+                                                                        draggingPkg = pkg
+                                                                        selectedReorderPkg = pkg
+                                                                        dragOffset = Offset.Zero
+                                                                    },
+                                                                    onDrag = { change, dragAmount ->
+                                                                        change.consume()
+                                                                        dragOffset += dragAmount
+                                                                        val currentRect = pillRects[pkg] ?: return@detectDragGesturesAfterLongPress
+                                                                        val targetCenter = currentRect.center + dragOffset
+                                                                        val hoverEntry = pillRects.entries.firstOrNull { (otherPkg, rect) ->
+                                                                            otherPkg != pkg && rect.contains(targetCenter)
+                                                                        }
+                                                                        if (hoverEntry != null) {
+                                                                            val fromIdx = kioskPackages.indexOf(pkg)
+                                                                            val toIdx = kioskPackages.indexOf(hoverEntry.key)
+                                                                            if (fromIdx >= 0 && toIdx >= 0 && fromIdx != toIdx) {
+                                                                                val mutable = kioskPackages.toMutableList()
+                                                                                val item = mutable.removeAt(fromIdx)
+                                                                                mutable.add(toIdx, item)
+                                                                                kioskPackages = mutable
+                                                                                dragOffset = Offset.Zero
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    onDragEnd = {
+                                                                        draggingPkg = null
+                                                                        dragOffset = Offset.Zero
+                                                                    },
+                                                                    onDragCancel = {
+                                                                        draggingPkg = null
+                                                                        dragOffset = Offset.Zero
+                                                                    }
+                                                                )
+                                                            }
+                                                            .clickable {
+                                                                selectedReorderPkg = if (selectedReorderPkg == pkg) null else pkg
+                                                            }
+                                                    ) {
+                                                        Row(
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = "${index + 1}.",
+                                                                style = typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                                                color = colorScheme.primary
+                                                            )
+                                                            Spacer(Modifier.width(5.dp))
+                                                            Icon(
+                                                                painter = painterResource(R.drawable.apps_fill0),
+                                                                contentDescription = null,
+                                                                tint = if (isDragging || isSelectedForReorder) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier.size(14.dp)
+                                                            )
+                                                            Spacer(Modifier.width(5.dp))
+                                                            Text(
+                                                                text = app?.label ?: pkg,
+                                                                style = typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                                                color = if (isDragging || isSelectedForReorder) colorScheme.onPrimaryContainer else colorScheme.onSurface
+                                                            )
+                                                            Spacer(Modifier.width(6.dp))
+                                                            Icon(
+                                                                painter = painterResource(R.drawable.close_fill0),
+                                                                contentDescription = "Remove",
+                                                                tint = colorScheme.onSurfaceVariant,
+                                                                modifier = Modifier
+                                                                    .size(15.dp)
+                                                                    .clickable {
+                                                                        if (selectedReorderPkg == pkg) selectedReorderPkg = null
+                                                                        kioskPackages = kioskPackages - pkg
+                                                                    }
+                                                            )
                                                         }
-                                                    )
+                                                    }
+                                                }
+                                            }
+
+                                            val reorderIndex = selectedReorderPkg?.let { kioskPackages.indexOf(it) } ?: -1
+                                            if (reorderIndex >= 0) {
+                                                val reorderPkg = kioskPackages[reorderIndex]
+                                                val reorderApp = appsByPkg[reorderPkg]
+                                                Spacer(Modifier.height(10.dp))
+                                                Surface(
+                                                    shape = RoundedCornerShape(12.dp),
+                                                    color = colorScheme.surfaceContainerLowest,
+                                                    border = BorderStroke(1.dp, colorScheme.primary.copy(alpha = 0.35f)),
+                                                    modifier = Modifier.fillMaxWidth()
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.SpaceBetween
+                                                    ) {
+                                                        Text(
+                                                            text = "Move '${reorderApp?.label ?: reorderPkg}'",
+                                                            style = typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                                            color = colorScheme.onSurface,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            modifier = Modifier.weight(1f)
+                                                        )
+                                                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                                            IconButton(
+                                                                onClick = {
+                                                                    if (reorderIndex > 0) {
+                                                                        val mutable = kioskPackages.toMutableList()
+                                                                        val item = mutable.removeAt(reorderIndex)
+                                                                        mutable.add(reorderIndex - 1, item)
+                                                                        kioskPackages = mutable
+                                                                    }
+                                                                },
+                                                                enabled = reorderIndex > 0,
+                                                                modifier = Modifier.size(32.dp)
+                                                            ) {
+                                                                Icon(
+                                                                    painter = painterResource(R.drawable.arrow_back_fill0),
+                                                                    contentDescription = "Move Earlier",
+                                                                    modifier = Modifier.size(16.dp)
+                                                                )
+                                                            }
+                                                            IconButton(
+                                                                onClick = {
+                                                                    if (reorderIndex < kioskPackages.lastIndex) {
+                                                                        val mutable = kioskPackages.toMutableList()
+                                                                        val item = mutable.removeAt(reorderIndex)
+                                                                        mutable.add(reorderIndex + 1, item)
+                                                                        kioskPackages = mutable
+                                                                    }
+                                                                },
+                                                                enabled = reorderIndex < kioskPackages.lastIndex,
+                                                                modifier = Modifier.size(32.dp)
+                                                            ) {
+                                                                Icon(
+                                                                    painter = painterResource(R.drawable.arrow_forward_big),
+                                                                    contentDescription = "Move Later",
+                                                                    modifier = Modifier.size(16.dp)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -2658,8 +2840,15 @@ private fun ModeDetailWindow(
     // --- BOTTOM SHEET: SELECT KIOSK ALLOWED APPS ---
     if (showKioskAppPickerSheet) {
         var kioskSearch by remember { mutableStateOf("") }
-        val filteredApps = remember(installedApps, kioskSearch) {
-            if (kioskSearch.isBlank()) installedApps else installedApps.filter { it.label.contains(kioskSearch, ignoreCase = true) || it.packageName.contains(kioskSearch, ignoreCase = true) }
+        val appsByPkg = remember(installedApps) { installedApps.associateBy { it.packageName } }
+        val filteredApps = remember(installedApps, kioskSearch, kioskPackages) {
+            if (kioskSearch.isBlank()) {
+                val selectedApps = kioskPackages.mapNotNull { appsByPkg[it] }
+                val unselectedApps = installedApps.filterNot { kioskPackages.contains(it.packageName) }
+                selectedApps + unselectedApps
+            } else {
+                installedApps.filter { it.label.contains(kioskSearch, ignoreCase = true) || it.packageName.contains(kioskSearch, ignoreCase = true) }
+            }
         }
 
         ModalBottomSheet(
@@ -2682,7 +2871,7 @@ private fun ModeDetailWindow(
                 ) {
                     Column {
                         Text("Kiosk Allowed Apps", style = typography.titleLarge.copy(fontWeight = FontWeight.Bold))
-                        Text("${kioskPackages.size}/10 apps selected", style = typography.bodySmall, color = colorScheme.onSurfaceVariant)
+                        Text("${kioskPackages.size}/10 apps selected • Use arrows to reorder", style = typography.bodySmall, color = colorScheme.onSurfaceVariant)
                     }
                     Button(
                         onClick = { showKioskAppPickerSheet = false },
@@ -2711,7 +2900,8 @@ private fun ModeDetailWindow(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(filteredApps, key = { it.packageName }) { app ->
-                        val isSelected = kioskPackages.contains(app.packageName)
+                        val selectedIndex = kioskPackages.indexOf(app.packageName)
+                        val isSelected = selectedIndex >= 0
                         Surface(
                             onClick = {
                                 if (isSelected) {
@@ -2749,7 +2939,45 @@ private fun ModeDetailWindow(
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(app.label, style = typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = if (isSelected) colorScheme.onPrimaryContainer else colorScheme.onSurface)
-                                    Text(app.packageName, style = typography.bodySmall.copy(fontSize = 11.sp), color = colorScheme.onSurfaceVariant)
+                                    Text(app.packageName, style = typography.bodySmall.copy(fontSize = 11.sp), color = colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                if (isSelected && kioskSearch.isBlank()) {
+                                    IconButton(
+                                        onClick = {
+                                            if (selectedIndex > 0) {
+                                                val mutable = kioskPackages.toMutableList()
+                                                val item = mutable.removeAt(selectedIndex)
+                                                mutable.add(selectedIndex - 1, item)
+                                                kioskPackages = mutable
+                                            }
+                                        },
+                                        enabled = selectedIndex > 0,
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.arrow_upward_fill0),
+                                            contentDescription = "Move Up",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            if (selectedIndex < kioskPackages.lastIndex) {
+                                                val mutable = kioskPackages.toMutableList()
+                                                val item = mutable.removeAt(selectedIndex)
+                                                mutable.add(selectedIndex + 1, item)
+                                                kioskPackages = mutable
+                                            }
+                                        },
+                                        enabled = selectedIndex < kioskPackages.lastIndex,
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(
+                                            painter = painterResource(R.drawable.arrow_downward_fill0),
+                                            contentDescription = "Move Down",
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
                                 }
                                 Checkbox(
                                     checked = isSelected,

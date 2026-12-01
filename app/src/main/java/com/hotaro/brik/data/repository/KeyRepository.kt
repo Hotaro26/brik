@@ -426,6 +426,13 @@ class KeyRepository(private val context: Context) {
                             e.printStackTrace()
                         }
                     }
+                } else if (id.startsWith("bag_edit_")) {
+                    val bagId = id.removePrefix("bag_edit_")
+                    val bagRepo = BagRepository(context)
+                    val targetBag = bagRepo.bags.value.find { it.id == bagId }
+                    if (targetBag != null && (!targetBag.isEditLocked || targetBag.editLockKeyType != keyType)) {
+                        bagRepo.updateBag(targetBag.copy(isEditLocked = true, editLockKeyType = keyType))
+                    }
                 } else if (id.startsWith("focus_mode_")) {
                     val modeId = id.removePrefix("focus_mode_")
                     val timeBlockPrefs = context.getSharedPreferences("brik_time_block_pref", Context.MODE_PRIVATE)
@@ -494,6 +501,14 @@ class KeyRepository(private val context: Context) {
                     } catch (e: Exception) {
                         e.printStackTrace()
                     }
+                }
+            }
+            id.startsWith("bag_edit_") -> {
+                val bagId = id.removePrefix("bag_edit_")
+                val bagRepo = BagRepository(context)
+                val targetBag = bagRepo.bags.value.find { it.id == bagId }
+                if (targetBag != null && (targetBag.isEditLocked || targetBag.editLockKeyType != null)) {
+                    bagRepo.updateBag(targetBag.copy(isEditLocked = false, editLockKeyType = null))
                 }
             }
             id.startsWith("focus_mode_") -> {

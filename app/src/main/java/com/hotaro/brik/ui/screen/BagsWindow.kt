@@ -116,6 +116,7 @@ fun BagsWindow(
     val bags by viewModel.bags.collectAsState()
     val installedApps by viewModel.installedApps.collectAsState()
     val activeLocks by keyViewModel.activeLocks.collectAsState()
+    val savedKeys by keyViewModel.savedKeys.collectAsState()
     val focusModes by com.hotaro.brik.data.repository.TimeBlockRepository.focusModes.collectAsState()
     val routines by com.hotaro.brik.data.repository.TimeBlockRepository.routines.collectAsState()
 
@@ -129,6 +130,8 @@ fun BagsWindow(
     var selectedBagForSheet by remember { mutableStateOf<AppBag?>(null) }
     // Bag being edited (name, apps, key)
     var editingBag by remember { mutableStateOf<AppBag?>(null) }
+    // Bag whose edit lock was verified for editing
+    var authorizedEditBagId by remember { mutableStateOf<String?>(null) }
     // Bag to lock dialog state
     var bagToLock by remember { mutableStateOf<AppBag?>(null) }
     // Bag to unlock dialog state
@@ -137,6 +140,10 @@ fun BagsWindow(
     var bagToDelete by remember { mutableStateOf<AppBag?>(null) }
     // Attempted to edit a running bag
     var bagLockedEditAttempt by remember { mutableStateOf<AppBag?>(null) }
+    // Bag Edit Lock dialogs
+    var bagToSetEditLock by remember { mutableStateOf<AppBag?>(null) }
+    var bagToVerifyEditLock by remember { mutableStateOf<AppBag?>(null) }
+    var pendingEditLockAction by remember { mutableStateOf<String?>(null) }
     var showCreateBagSheet by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
@@ -319,6 +326,9 @@ fun BagsWindow(
                                 onSwipeDelete = {
                                     if (isBagActive) {
                                         bagLockedEditAttempt = bag
+                                    } else if (bag.isEditLocked) {
+                                        bagToVerifyEditLock = bag
+                                        pendingEditLockAction = "delete"
                                     } else {
                                         bagToDelete = bag
                                     }
@@ -519,24 +529,29 @@ fun BagsWindow(
                             }
                         }
 
-                        // Edit Icon to add/remove apps, change name, etc.
+                        // Edit / Lock Icon to add/remove apps, change name, etc.
+                        val isEditLocked = activeBag.isEditLocked
                         Surface(
                             onClick = {
                                 if (isBagActive) {
                                     bagLockedEditAttempt = activeBag
+                                } else if (isEditLocked) {
+                                    bagToVerifyEditLock = activeBag
+                                    pendingEditLockAction = "edit"
                                 } else {
+                                    authorizedEditBagId = null
                                     editingBag = activeBag
                                 }
                             },
                             shape = CircleShape,
-                            color = colorScheme.secondaryContainer,
+                            color = if (isEditLocked) colorScheme.errorContainer else colorScheme.secondaryContainer,
                             modifier = Modifier.size(38.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    painter = painterResource(R.drawable.edit_fill0),
-                                    contentDescription = "Edit Bag",
-                                    tint = colorScheme.onSecondaryContainer,
+                                    painter = painterResource(if (isEditLocked) R.drawable.lock_fill0 else R.drawable.edit_fill0),
+                                    contentDescription = if (isEditLocked) "Unlock to Edit Bag" else "Edit Bag",
+                                    tint = if (isEditLocked) colorScheme.onErrorContainer else colorScheme.onSecondaryContainer,
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -681,6 +696,12 @@ fun BagsWindow(
                                                 "Unlock or deactivate '${activeBag.name}' first",
                                                 Toast.LENGTH_SHORT
                                             ).show()
+                                        } else if (activeBag.isEditLocked) {
+                                            Toast.makeText(
+                                                context,
+                                                "Bag editing is locked. Tap the lock icon to unlock with your key.",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
                                         } else {
                                             viewModel.updateBag(activeBag.copy(useCommonKey = enable))
                                         }
@@ -729,6 +750,89 @@ fun BagsWindow(
                     Spacer(Modifier.height(14.dp))
                 }
 
+                // Edit Lock Toggle Card (Locks editing apps & mode even when bag is not running)
+                val editLockActive = activeBag.isEditLocked
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = if (editLockActive) colorScheme.errorContainer.copy(alpha = 0.28f) else colorScheme.surfaceContainerLowest,
+                    border = BorderStroke(
+                        1.dp,
+                        if (editLockActive) colorScheme.error.copy(alpha = 0.4f) else colorScheme.outlineVariant.copy(alpha = 0.4f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.lock_fill0),
+                                    contentDescription = null,
+                                    tint = if (editLockActive) colorScheme.error else colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Column {
+                                    Text(
+                                        text = "Edit Lock",
+                                        style = typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = colorScheme.onSurface
+                                    )
+                                    Text(
+                                        text = if (editLockActive) {
+                                            "Locked (${(activeBag.editLockKeyType ?: KeyType.PASSWORD).name}) • Registered in Active Keys"
+                                        } else {
+                                            "Off • Require key to edit apps or mode"
+                                        },
+                                        style = typography.bodySmall,
+                                        color = colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            }
+                            BrikSwitch(
+                                checked = editLockActive,
+                                onCheckedChange = { shouldLockEdit ->
+                                    if (shouldLockEdit) {
+                                        bagToSetEditLock = activeBag
+                                    } else {
+                                        bagToVerifyEditLock = activeBag
+                                        pendingEditLockAction = "unlock_edit"
+                                    }
+                                }
+                            )
+                        }
+
+                        if (editLockActive) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                TextButton(
+                                    onClick = {
+                                        bagToVerifyEditLock = activeBag
+                                        pendingEditLockAction = "change_key"
+                                    }
+                                ) {
+                                    Text("Change Password / Key", color = colorScheme.error, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
                 // Segmented Buttons for Activation Mode (Suspend vs Hide)
                 Text(
                     text = "Activation Mode",
@@ -748,8 +852,10 @@ fun BagsWindow(
 
                     Surface(
                         onClick = {
-                            if (isLocked) {
+                            if (isBagActive) {
                                 bagLockedEditAttempt = activeBag
+                            } else if (activeBag.isEditLocked) {
+                                Toast.makeText(context, "Bag editing is locked. Tap the lock icon to use your key.", Toast.LENGTH_SHORT).show()
                             } else if (activeBag.actionType != BagAction.SUSPEND) {
                                 val updated = activeBag.copy(actionType = BagAction.SUSPEND)
                                 viewModel.updateBag(updated)
@@ -784,8 +890,10 @@ fun BagsWindow(
 
                     Surface(
                         onClick = {
-                            if (isLocked) {
+                            if (isBagActive) {
                                 bagLockedEditAttempt = activeBag
+                            } else if (activeBag.isEditLocked) {
+                                Toast.makeText(context, "Bag editing is locked. Tap the lock icon to use your key.", Toast.LENGTH_SHORT).show()
                             } else if (activeBag.actionType != BagAction.HIDE) {
                                 val updated = activeBag.copy(actionType = BagAction.HIDE)
                                 viewModel.updateBag(updated)
@@ -916,6 +1024,10 @@ fun BagsWindow(
         if (isTargetActive) {
             bagLockedEditAttempt = targetBag
             editingBag = null
+        } else if (targetBag.isEditLocked && authorizedEditBagId != targetBag.id) {
+            bagToVerifyEditLock = targetBag
+            pendingEditLockAction = "edit"
+            editingBag = null
         }
         var editedName by remember(targetBag.id) { mutableStateOf(targetBag.name) }
         var editedPackages by remember(targetBag.id) { mutableStateOf(targetBag.packageNames.toSet()) }
@@ -937,7 +1049,10 @@ fun BagsWindow(
         }
 
         ModalBottomSheet(
-            onDismissRequest = { editingBag = null },
+            onDismissRequest = {
+                editingBag = null
+                authorizedEditBagId = null
+            },
             sheetState = editSheetState,
             containerColor = colorScheme.surfaceContainerHigh,
             shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
@@ -981,6 +1096,7 @@ fun BagsWindow(
                                 }
                                 Toast.makeText(context, "Bag '${updated.name}' updated!", Toast.LENGTH_SHORT).show()
                                 editingBag = null
+                                authorizedEditBagId = null
                             }
                         },
                         enabled = editedName.isNotBlank() && editedPackages.isNotEmpty(),
@@ -1258,6 +1374,7 @@ fun BagsWindow(
                 Button(
                     onClick = {
                         viewModel.deleteBag(bag.id)
+                        keyViewModel.removeSystemSecurityKey("bag_edit_${bag.id}")
                         if (selectedBagForSheet?.id == bag.id) {
                             selectedBagForSheet = null
                         }
@@ -1865,6 +1982,84 @@ fun BagsWindow(
             }
         )
     }
+
+    // --- SET / CHANGE BAG EDIT LOCK KEY DIALOG ---
+    if (bagToSetEditLock != null) {
+        val bag = bagToSetEditLock!!
+        SetEmergencyKeyDialog(
+            savedKeys = savedKeys,
+            title = if (bag.isEditLocked) "Change Edit Lock Key" else "Enable Bag Edit Lock",
+            subtitle = "Set a password or QR key to lock editing for '${bag.name}'. Apps and Suspend/Hide mode cannot be changed without this key, even when idle.",
+            onDismiss = { bagToSetEditLock = null },
+            onSaveKey = { keyType, secret ->
+                keyViewModel.setSystemSecurityKey(
+                    id = "bag_edit_${bag.id}",
+                    name = "Bag Edit: ${bag.name}",
+                    keyType = keyType,
+                    secret = secret
+                )
+                val updated = bag.copy(isEditLocked = true, editLockKeyType = keyType)
+                viewModel.updateBag(updated)
+                if (selectedBagForSheet?.id == updated.id) {
+                    selectedBagForSheet = updated
+                }
+                Toast.makeText(context, "Edit lock enabled for '${bag.name}'", Toast.LENGTH_SHORT).show()
+            },
+            onKeySet = {
+                bagToSetEditLock = null
+            }
+        )
+    }
+
+    // --- VERIFY BAG EDIT LOCK KEY DIALOG ---
+    if (bagToVerifyEditLock != null) {
+        val bag = bagToVerifyEditLock!!
+        val lockId = "bag_edit_${bag.id}"
+        val existingLock = activeLocks.find { it.id == lockId }
+        val keyType = existingLock?.keyType ?: bag.editLockKeyType ?: KeyType.PASSWORD
+        VerifyEmergencyKeyDialog(
+            title = "Verify Bag Edit Key",
+            subtitle = if (keyType == KeyType.QR_CODE) {
+                "Scan or enter the QR key for '${bag.name}' to continue."
+            } else {
+                "Enter the original password for '${bag.name}' to continue."
+            },
+            keyTypeOverride = keyType,
+            onVerifyCustom = { input ->
+                keyViewModel.verifySystemSecurityKey(lockId, input)
+            },
+            onDismiss = {
+                bagToVerifyEditLock = null
+                pendingEditLockAction = null
+            },
+            onVerified = {
+                val action = pendingEditLockAction
+                bagToVerifyEditLock = null
+                pendingEditLockAction = null
+                when (action) {
+                    "edit" -> {
+                        authorizedEditBagId = bag.id
+                        editingBag = bag
+                    }
+                    "unlock_edit" -> {
+                        keyViewModel.removeSystemSecurityKey(lockId)
+                        val updated = bag.copy(isEditLocked = false, editLockKeyType = null)
+                        viewModel.updateBag(updated)
+                        if (selectedBagForSheet?.id == updated.id) {
+                            selectedBagForSheet = updated
+                        }
+                        Toast.makeText(context, "Edit lock disabled for '${bag.name}'", Toast.LENGTH_SHORT).show()
+                    }
+                    "change_key" -> {
+                        bagToSetEditLock = bag
+                    }
+                    "delete" -> {
+                        bagToDelete = bag
+                    }
+                }
+            }
+        )
+    }
 }
 
 /**
@@ -1976,6 +2171,14 @@ private fun SwipeableBagItemCard(
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
+                                if (bag.isEditLocked) {
+                                    Icon(
+                                        painter = painterResource(R.drawable.lock_fill0),
+                                        contentDescription = "Edit Locked",
+                                        tint = colorScheme.error,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
                                 if (isBagActive) {
                                     Surface(
                                         shape = CircleShape,
