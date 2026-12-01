@@ -1,0 +1,3 @@
+- Fixed hidden/suspended apps (including apps inside active Bags) and system apps not appearing in Routines and Focus Mode pickers
+- Added Hide system apps toggle pill beside search bars in Routines, Focus Mode, and Kiosk app pickers
+- Added emoji option (quick-pick and custom emoji input) for Focus Mode profile icons

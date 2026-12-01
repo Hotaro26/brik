@@ -501,10 +501,12 @@ fun ModesWindow(
                             )
 
                             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                val isEmojiIcon = mode.iconName.startsWith("emoji:")
                                 TomatoSettingsItem(
                                     title = mode.name,
                                     subtitle = "${mode.defaultDurationMinutes} min session • ${mode.targetBagIds.size} bags • DNS ${if (mode.enableDnsBlocking) "filtered" else "normal"}",
-                                    leadingIcon = getModeIcon(mode.iconName),
+                                    leadingIcon = if (isEmojiIcon) null else getModeIcon(mode.iconName),
+                                    leadingEmoji = if (isEmojiIcon) mode.iconName.removePrefix("emoji:") else null,
                                     iconContainerColor = if (isRunning) colorScheme.primaryContainer else colorScheme.surfaceContainerHighest,
                                     iconTint = if (isRunning) colorScheme.primary else colorScheme.onSurfaceVariant,
                                     trailingContent = {
@@ -778,29 +780,12 @@ fun ModesWindow(
                 Text("Profile Icon:", style = typography.labelMedium, color = colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(10.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    icons.forEach { (name, res) ->
-                        val isSelected = sheetSelectedIcon == name
-                        Surface(
-                            onClick = { sheetSelectedIcon = name },
-                            shape = CircleShape,
-                            color = if (isSelected) colorScheme.primary else colorScheme.surfaceContainerLowest,
-                            modifier = Modifier.size(46.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    painter = painterResource(res),
-                                    contentDescription = null,
-                                    tint = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(24.dp)
-                                )
-                            }
-                        }
-                    }
-                }
+                ProfileIconSelector(
+                    icons = icons,
+                    selectedIcon = sheetSelectedIcon,
+                    onSelectIcon = { sheetSelectedIcon = it },
+                    buttonSize = 42.dp
+                )
             }
         }
     }
@@ -1352,29 +1337,12 @@ private fun ModeDetailWindow(
                         ) {
                             Text("Profile Icon:", style = typography.labelSmall, color = colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                icons.forEach { (name, res) ->
-                                    val isSelected = selectedIcon == name
-                                    Surface(
-                                        onClick = { selectedIcon = name },
-                                        shape = CircleShape,
-                                        color = if (isSelected) colorScheme.primary else colorScheme.surfaceContainerLowest,
-                                        modifier = Modifier.size(42.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                painter = painterResource(res),
-                                                contentDescription = null,
-                                                tint = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(20.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
+                            ProfileIconSelector(
+                                icons = icons,
+                                selectedIcon = selectedIcon,
+                                onSelectIcon = { selectedIcon = it },
+                                buttonSize = 40.dp
+                            )
                         }
                     }
                 }
@@ -2596,8 +2564,10 @@ private fun ModeDetailWindow(
     // --- BOTTOM SHEET: SELECT CUSTOM APPS ---
     if (showCustomAppsSheet) {
         var customSearch by remember { mutableStateOf("") }
-        val filteredApps = remember(installedApps, customSearch) {
-            if (customSearch.isBlank()) installedApps else installedApps.filter { it.label.contains(customSearch, ignoreCase = true) || it.packageName.contains(customSearch, ignoreCase = true) }
+        var showSystemApps by remember { mutableStateOf(false) }
+        val filteredApps = remember(installedApps, customSearch, showSystemApps, selectedPackages) {
+            val baseList = if (showSystemApps) installedApps else installedApps.filter { !it.isSystemApp || selectedPackages.contains(it.packageName) }
+            if (customSearch.isBlank()) baseList else baseList.filter { it.label.contains(customSearch, ignoreCase = true) || it.packageName.contains(customSearch, ignoreCase = true) }
         }
 
         ModalBottomSheet(
@@ -2633,18 +2603,50 @@ private fun ModeDetailWindow(
 
                 Spacer(Modifier.height(14.dp))
 
-                OutlinedTextField(
-                    value = customSearch,
-                    onValueChange = { customSearch = it },
-                    placeholder = { Text("Search installed apps...") },
-                    leadingIcon = { Icon(painter = painterResource(R.drawable.search_fill0), contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    trailingIcon = if (customSearch.isNotEmpty()) {
-                        { IconButton(onClick = { customSearch = "" }) { Icon(painter = painterResource(R.drawable.close_fill0), contentDescription = "Clear", modifier = Modifier.size(18.dp)) } }
-                    } else null,
-                    singleLine = true,
-                    shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = customSearch,
+                        onValueChange = { customSearch = it },
+                        placeholder = { Text("Search installed apps...") },
+                        leadingIcon = { Icon(painter = painterResource(R.drawable.search_fill0), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        trailingIcon = if (customSearch.isNotEmpty()) {
+                            { IconButton(onClick = { customSearch = "" }) { Icon(painter = painterResource(R.drawable.close_fill0), contentDescription = "Clear", modifier = Modifier.size(18.dp)) } }
+                        } else null,
+                        singleLine = true,
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Surface(
+                        shape = CircleShape,
+                        color = if (showSystemApps) colorScheme.primaryContainer else colorScheme.surfaceContainerHighest,
+                        border = BorderStroke(1.dp, if (showSystemApps) colorScheme.primary.copy(alpha = 0.5f) else colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                        onClick = { showSystemApps = !showSystemApps },
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(if (showSystemApps) R.drawable.visibility_fill0 else R.drawable.visibility_off_fill0),
+                                contentDescription = if (showSystemApps) "Hide System Apps" else "Show System Apps",
+                                tint = if (showSystemApps) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Hide",
+                                style = typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (showSystemApps) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
 
                 Spacer(Modifier.height(12.dp))
 
@@ -2840,14 +2842,16 @@ private fun ModeDetailWindow(
     // --- BOTTOM SHEET: SELECT KIOSK ALLOWED APPS ---
     if (showKioskAppPickerSheet) {
         var kioskSearch by remember { mutableStateOf("") }
+        var showSystemApps by remember { mutableStateOf(false) }
         val appsByPkg = remember(installedApps) { installedApps.associateBy { it.packageName } }
-        val filteredApps = remember(installedApps, kioskSearch, kioskPackages) {
+        val filteredApps = remember(installedApps, kioskSearch, kioskPackages, showSystemApps) {
+            val baseList = if (showSystemApps) installedApps else installedApps.filter { !it.isSystemApp || kioskPackages.contains(it.packageName) }
             if (kioskSearch.isBlank()) {
                 val selectedApps = kioskPackages.mapNotNull { appsByPkg[it] }
-                val unselectedApps = installedApps.filterNot { kioskPackages.contains(it.packageName) }
+                val unselectedApps = baseList.filterNot { kioskPackages.contains(it.packageName) }
                 selectedApps + unselectedApps
             } else {
-                installedApps.filter { it.label.contains(kioskSearch, ignoreCase = true) || it.packageName.contains(kioskSearch, ignoreCase = true) }
+                baseList.filter { it.label.contains(kioskSearch, ignoreCase = true) || it.packageName.contains(kioskSearch, ignoreCase = true) }
             }
         }
 
@@ -2884,14 +2888,46 @@ private fun ModeDetailWindow(
 
                 Spacer(Modifier.height(12.dp))
 
-                OutlinedTextField(
-                    value = kioskSearch,
-                    onValueChange = { kioskSearch = it },
-                    placeholder = { Text("Search apps...") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = kioskSearch,
+                        onValueChange = { kioskSearch = it },
+                        placeholder = { Text("Search apps...") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Surface(
+                        shape = CircleShape,
+                        color = if (showSystemApps) colorScheme.primaryContainer else colorScheme.surfaceContainerHighest,
+                        border = BorderStroke(1.dp, if (showSystemApps) colorScheme.primary.copy(alpha = 0.5f) else colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                        onClick = { showSystemApps = !showSystemApps },
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(if (showSystemApps) R.drawable.visibility_fill0 else R.drawable.visibility_off_fill0),
+                                contentDescription = if (showSystemApps) "Hide System Apps" else "Show System Apps",
+                                tint = if (showSystemApps) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Hide",
+                                style = typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (showSystemApps) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
 
                 Spacer(Modifier.height(14.dp))
 
@@ -2996,6 +3032,135 @@ private fun ModeDetailWindow(
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProfileIconSelector(
+    icons: List<Pair<String, Int>>,
+    selectedIcon: String,
+    onSelectIcon: (String) -> Unit,
+    buttonSize: androidx.compose.ui.unit.Dp = 42.dp
+) {
+    val isEmojiSelected = selectedIcon.startsWith("emoji:")
+    val currentEmoji = if (isEmojiSelected) selectedIcon.removePrefix("emoji:") else ""
+    var showEmojiPicker by remember { mutableStateOf(isEmojiSelected) }
+    var customEmojiInput by remember(selectedIcon) { mutableStateOf(currentEmoji) }
+
+    val quickEmojis = remember {
+        listOf("🎯", "📚", "🧘", "💻", "🔥", "🌙", "🚫", "⚡", "🧠", "🎧", "📖", "🏋️")
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            icons.forEach { (name, res) ->
+                val isSelected = selectedIcon == name
+                Surface(
+                    onClick = {
+                        showEmojiPicker = false
+                        onSelectIcon(name)
+                    },
+                    shape = CircleShape,
+                    color = if (isSelected) colorScheme.primary else colorScheme.surfaceContainerLowest,
+                    modifier = Modifier.size(buttonSize)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            painter = painterResource(res),
+                            contentDescription = null,
+                            tint = if (isSelected) colorScheme.onPrimary else colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(buttonSize * 0.5f)
+                        )
+                    }
+                }
+            }
+
+            // Emoji option button
+            Surface(
+                onClick = {
+                    showEmojiPicker = !showEmojiPicker
+                    if (!isEmojiSelected) {
+                        val fallbackEmoji = customEmojiInput.ifBlank { "🎯" }
+                        customEmojiInput = fallbackEmoji
+                        onSelectIcon("emoji:$fallbackEmoji")
+                    }
+                },
+                shape = CircleShape,
+                color = if (isEmojiSelected || showEmojiPicker) colorScheme.primary else colorScheme.surfaceContainerLowest,
+                border = if (isEmojiSelected || showEmojiPicker) null else BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                modifier = Modifier.size(buttonSize)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = if (currentEmoji.isNotBlank()) currentEmoji else "😊",
+                        fontSize = 18.sp
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = showEmojiPicker,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut()
+        ) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = colorScheme.surfaceContainerLowest,
+                border = BorderStroke(1.dp, colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        quickEmojis.forEach { emoji ->
+                            val isPicked = currentEmoji == emoji
+                            Surface(
+                                onClick = {
+                                    customEmojiInput = emoji
+                                    onSelectIcon("emoji:$emoji")
+                                },
+                                shape = CircleShape,
+                                color = if (isPicked) colorScheme.primaryContainer else colorScheme.surfaceContainerHigh,
+                                border = if (isPicked) BorderStroke(1.5.dp, colorScheme.primary) else null,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(text = emoji, fontSize = 18.sp)
+                                }
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = customEmojiInput,
+                        onValueChange = { input ->
+                            // Keep up to first grapheme/2 chars so user can type any emoji from keyboard
+                            val trimmed = input.trim()
+                            customEmojiInput = trimmed
+                            if (trimmed.isNotEmpty()) {
+                                onSelectIcon("emoji:$trimmed")
+                            }
+                        },
+                        label = { Text("Custom Emoji") },
+                        placeholder = { Text("Tap to pick any emoji from keyboard") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
         }

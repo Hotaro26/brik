@@ -45,6 +45,7 @@ class TimeBlockViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             val apps = withContext(Dispatchers.IO) {
                 val pm = getApplication<Application>().packageManager
+                val selfPkg = getApplication<Application>().packageName
                 val intent = Intent(Intent.ACTION_MAIN).apply {
                     addCategory(Intent.CATEGORY_LAUNCHER)
                 }
@@ -54,13 +55,33 @@ class TimeBlockViewModel(application: Application) : AndroidViewModel(applicatio
 
                 for (info in resolveInfos) {
                     val pkg = info.activityInfo.packageName
-                    if (pkg != getApplication<Application>().packageName && seen.add(pkg)) {
-                        val label = info.loadLabel(pm)?.toString() ?: pkg
+                    if (pkg != selfPkg && seen.add(pkg)) {
+                        val label = info.loadLabel(pm).toString().ifBlank { pkg }
                         val isSystem = (info.activityInfo.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM != 0
                         val icon = try { info.loadIcon(pm) } catch (e: Exception) { null }
                         list.add(AppInfo(packageName = pkg, label = label, icon = icon, isSystemApp = isSystem))
                     }
                 }
+
+                // Also query all installed applications to catch hidden/suspended (e.g. inside active Bags) or system packages
+                try {
+                    val allApps = pm.getInstalledApplications(
+                        PackageManager.GET_META_DATA or PackageManager.MATCH_UNINSTALLED_PACKAGES
+                    )
+                    for (app in allApps) {
+                        val pkg = app.packageName
+                        val isActuallyInstalled = (app.flags and ApplicationInfo.FLAG_INSTALLED) != 0
+                        if (isActuallyInstalled && pkg != selfPkg && seen.add(pkg)) {
+                            val label = pm.getApplicationLabel(app).toString().ifBlank { pkg }
+                            val icon = try { pm.getApplicationIcon(app) } catch (e: Exception) { null }
+                            val isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+                            list.add(AppInfo(packageName = pkg, label = label, icon = icon, isSystemApp = isSystem))
+                        }
+                    }
+                } catch (_: Exception) {
+                    // Fallback gracefully
+                }
+
                 list.sortedBy { it.label.lowercase() }
             }
             _installedApps.value = apps

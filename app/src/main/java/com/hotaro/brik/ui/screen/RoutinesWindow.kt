@@ -2624,8 +2624,10 @@ private fun RoutineDetailWindow(
     // --- BOTTOM SHEET: SELECT CUSTOM APPS ---
     if (showCustomAppsSheet) {
         var customSearch by remember { mutableStateOf("") }
-        val filteredApps = remember(installedApps, customSearch) {
-            if (customSearch.isBlank()) installedApps else installedApps.filter { it.label.contains(customSearch, ignoreCase = true) || it.packageName.contains(customSearch, ignoreCase = true) }
+        var showSystemApps by remember { mutableStateOf(false) }
+        val filteredApps = remember(installedApps, customSearch, showSystemApps, selectedPackages) {
+            val baseList = if (showSystemApps) installedApps else installedApps.filter { !it.isSystemApp || selectedPackages.contains(it.packageName) }
+            if (customSearch.isBlank()) baseList else baseList.filter { it.label.contains(customSearch, ignoreCase = true) || it.packageName.contains(customSearch, ignoreCase = true) }
         }
 
         ModalBottomSheet(
@@ -2661,18 +2663,50 @@ private fun RoutineDetailWindow(
 
                 Spacer(Modifier.height(14.dp))
 
-                OutlinedTextField(
-                    value = customSearch,
-                    onValueChange = { customSearch = it },
-                    placeholder = { Text("Search installed apps...") },
-                    leadingIcon = { Icon(painter = painterResource(R.drawable.search_fill0), contentDescription = null, modifier = Modifier.size(18.dp)) },
-                    trailingIcon = if (customSearch.isNotEmpty()) {
-                        { IconButton(onClick = { customSearch = "" }) { Icon(painter = painterResource(R.drawable.close_fill0), contentDescription = "Clear", modifier = Modifier.size(18.dp)) } }
-                    } else null,
-                    singleLine = true,
-                    shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth()
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = customSearch,
+                        onValueChange = { customSearch = it },
+                        placeholder = { Text("Search installed apps...") },
+                        leadingIcon = { Icon(painter = painterResource(R.drawable.search_fill0), contentDescription = null, modifier = Modifier.size(18.dp)) },
+                        trailingIcon = if (customSearch.isNotEmpty()) {
+                            { IconButton(onClick = { customSearch = "" }) { Icon(painter = painterResource(R.drawable.close_fill0), contentDescription = "Clear", modifier = Modifier.size(18.dp)) } }
+                        } else null,
+                        singleLine = true,
+                        shape = CircleShape,
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    Surface(
+                        shape = CircleShape,
+                        color = if (showSystemApps) colorScheme.primaryContainer else colorScheme.surfaceContainerHighest,
+                        border = BorderStroke(1.dp, if (showSystemApps) colorScheme.primary.copy(alpha = 0.5f) else colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                        onClick = { showSystemApps = !showSystemApps },
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.padding(horizontal = 12.dp)
+                        ) {
+                            Icon(
+                                painter = painterResource(if (showSystemApps) R.drawable.visibility_fill0 else R.drawable.visibility_off_fill0),
+                                contentDescription = if (showSystemApps) "Hide System Apps" else "Show System Apps",
+                                tint = if (showSystemApps) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                text = "Hide",
+                                style = typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                color = if (showSystemApps) colorScheme.onPrimaryContainer else colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
 
                 Spacer(Modifier.height(12.dp))
 

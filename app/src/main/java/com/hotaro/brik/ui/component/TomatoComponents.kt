@@ -99,6 +99,7 @@ fun TomatoSettingsItem(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     leadingIcon: Int? = null,
+    leadingEmoji: String? = null,
     iconTint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
     iconContainerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
     iconSize: Dp = 22.dp,
@@ -191,7 +192,7 @@ fun TomatoSettingsItem(
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (leadingIcon != null) {
+            if (leadingEmoji != null || leadingIcon != null) {
                 Box(
                     modifier = Modifier.size(42.dp),
                     contentAlignment = Alignment.Center
@@ -211,12 +212,19 @@ fun TomatoSettingsItem(
                         )
                     }
 
-                    Icon(
-                        painter = painterResource(leadingIcon),
-                        contentDescription = null,
-                        tint = iconTint,
-                        modifier = Modifier.size(iconSize)
-                    )
+                    if (leadingEmoji != null) {
+                        Text(
+                            text = leadingEmoji,
+                            fontSize = 20.sp
+                        )
+                    } else if (leadingIcon != null) {
+                        Icon(
+                            painter = painterResource(leadingIcon),
+                            contentDescription = null,
+                            tint = iconTint,
+                            modifier = Modifier.size(iconSize)
+                        )
+                    }
                 }
                 Spacer(Modifier.width(14.dp))
             }
